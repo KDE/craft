@@ -31,11 +31,13 @@ import contextlib
 import ctypes
 import glob
 import io
+import mmap
 import os
 import re
 import shlex
 import shutil
 import stat
+import struct
 import subprocess
 import sys
 from pathlib import Path
@@ -1265,20 +1267,83 @@ def makeTemporaryWritable(targetPath: Path):
             targetPath.chmod(mode & ~stat.S_IWUSR)
 
 
-def getPDBForBinary(path: str) -> Path:
-    with open(path, "rb") as f:
-        data = f.read()
-    pdb = data.rfind(b".pdb")
-    if pdb != -1:
-        pdbPathBytes = data[(data.rfind(0x00, 0, pdb) + 1) : pdb + 4]
-        try:
-            return Path(pdbPathBytes.decode("utf-8"))
-        except UnicodeDecodeError:
-            # Limit output to avoid flooding logs with long byte strings
-            preview = pdbPathBytes[:100] if len(pdbPathBytes) > 100 else pdbPathBytes
-            CraftCore.log.warning(f"Could not decode PDB path for {path}: {preview!r}, skipping")
+def _getCodeViewPDBPath(data: mmap.mmap) -> Optional[bytes]:
+    # Follows the PE headers to the CodeView debug record instead of searching the file for byte patterns,
+    # which can match unrelated code or data. Layout reference:
+    # https://learn.microsoft.com/en-us/windows/win32/debug/pe-format
+    IMAGE_DIRECTORY_ENTRY_DEBUG = 6
+    IMAGE_DEBUG_TYPE_CODEVIEW = 2
+    try:
+        # e_lfanew in the DOS header points to the PE signature
+        peOffset = struct.unpack_from("<I", data, 0x3C)[0]
+        if data[peOffset : peOffset + 4] != b"PE\0\0":
             return None
+        coffHeader = peOffset + 4
+        numberOfSections = struct.unpack_from("<H", data, coffHeader + 2)[0]
+        sizeOfOptionalHeader = struct.unpack_from("<H", data, coffHeader + 16)[0]
+        optionalHeader = coffHeader + 20
+        # The data directories start at a different offset in PE32 (32 bit) and PE32+ (64 bit) images
+        magic = struct.unpack_from("<H", data, optionalHeader)[0]
+        if magic == 0x10B:
+            numberOfRvaAndSizesOffset = optionalHeader + 92
+        elif magic == 0x20B:
+            numberOfRvaAndSizesOffset = optionalHeader + 108
+        else:
+            return None
+        numberOfRvaAndSizes = struct.unpack_from("<I", data, numberOfRvaAndSizesOffset)[0]
+        if numberOfRvaAndSizes <= IMAGE_DIRECTORY_ENTRY_DEBUG:
+            return None
+        # Each data directory entry is an (RVA, size) pair of 8 bytes
+        debugRva, debugSize = struct.unpack_from("<II", data, numberOfRvaAndSizesOffset + 4 + IMAGE_DIRECTORY_ENTRY_DEBUG * 8)
+        if not debugRva or not debugSize:
+            return None
+
+        # The debug directory is given as a virtual address, find the 40 byte section header containing it
+        # to translate it to an offset in the file
+        sectionTable = optionalHeader + sizeOfOptionalHeader
+        debugOffset = None
+        for i in range(numberOfSections):
+            virtualSize, virtualAddress, sizeOfRawData, pointerToRawData = struct.unpack_from("<IIII", data, sectionTable + i * 40 + 8)
+            if virtualAddress <= debugRva < virtualAddress + max(virtualSize, sizeOfRawData):
+                debugOffset = debugRva - virtualAddress + pointerToRawData
+                break
+        if debugOffset is None:
+            return None
+
+        # IMAGE_DEBUG_DIRECTORY entries are 28 bytes: Type, SizeOfData, AddressOfRawData and PointerToRawData start at byte 12
+        for entry in range(debugOffset, debugOffset + debugSize - 27, 28):
+            debugType, sizeOfData, _, pointerToRawData = struct.unpack_from("<IIII", data, entry + 12)
+            if debugType != IMAGE_DEBUG_TYPE_CODEVIEW:
+                continue
+            record = data[pointerToRawData : pointerToRawData + sizeOfData]
+            # RSDS record: signature (4 bytes), GUID (16 bytes), age (4 bytes), then the NUL-terminated UTF-8 PDB path
+            if record[:4] == b"RSDS":
+                return record[24:].split(b"\0", 1)[0] or None
+    except struct.error:
+        return None
     return None
+
+
+def getPDBForBinary(path: str) -> Optional[Path]:
+    with open(path, "rb") as f:
+        if os.fstat(f.fileno()).st_size == 0:
+            return None
+        with mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as data:
+            if data[:2] == b"MZ":
+                pdbPathBytes = _getCodeViewPDBPath(data)
+            else:
+                # Static libraries have no PE headers, the PDB path is only referenced by the contained object files
+                pdbPathBytes = None
+                pdb = data.rfind(b".pdb")
+                if pdb != -1:
+                    pdbPathBytes = data[(data.rfind(b"\0", 0, pdb) + 1) : pdb + 4]
+    if not pdbPathBytes:
+        return None
+    try:
+        return Path(pdbPathBytes.decode("utf-8"))
+    except UnicodeDecodeError:
+        CraftCore.log.warning(f"Could not decode PDB path for {path}: {pdbPathBytes[:100]!r}, skipping")
+        return None
 
 
 def installShortcut(name: str, path: str, workingDir: str, icon: str, desciption: str):
