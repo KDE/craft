@@ -148,7 +148,7 @@ def extract(fileName, destdir, flag=None, keepSymlinksOnWindows=True, extraArgs=
         if CraftCore.compiler.platform.isWindows:
             if progressFlags:
                 progressFlags = ["-bsp0"]
-            command = [app, "x", "-si", f"-o{destdir}", "-ttar", allowSymlinks] + extraArgs + progressFlags
+            command = [app, "x", "-y", "-si", f"-o{destdir}", "-ttar", allowSymlinks] + extraArgs + progressFlags
             kw["stdout"] = subprocess.DEVNULL
         else:
             tar = CraftCore.cache.findApplication("tar")
