@@ -35,7 +35,7 @@ class subinfo(info.infoclass):
         self.patchToApply["3.11.7"] = [("0018-fix-sysconfig-include.patch", 1)]
         self.patchToApply["3.11.11"] = [("0018-fix-sysconfig-include.patch", 1)]
         self.patchToApply["3.12.13"] = [("0018-fix-sysconfig-include.patch", 1)]
-        self.patchToApply["3.14.10"] = [("0018-fix-sysconfig-include-3.14.patch", 1)]
+        self.patchToApply["3.14.10"] = [("0018-fix-sysconfig-include-3.14.patch", 1), ("0019-openssl-4-3.14.patch", 1)]
 
         if CraftCore.compiler.compiler.isMSVC:
             self.patchToApply["3.11.7"] += [(".msvc/patches", 1)]
