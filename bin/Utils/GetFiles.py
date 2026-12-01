@@ -32,7 +32,8 @@ import ssl
 import subprocess
 import sys
 import threading
-import urllib
+import urllib.parse
+import urllib.request
 from pathlib import Path
 
 import utils
