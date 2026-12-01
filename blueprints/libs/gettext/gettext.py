@@ -70,8 +70,11 @@ class subinfo(info.infoclass):
             self.patchToApply["0.22.3"] += [("gettext-0.22-disable-libtextstyle.patch", 1)]
         self.patchLevel["0.22.3"] = 3
 
-        self.patchToApply["1.0"] += [("gettext-1.0-fix-syntax-progreloc.diff", 1)]
-        self.patchLevel["1.0"] = 1
+        self.patchToApply["1.0"] += [
+            ("gettext-1.0-fix-syntax-progreloc.diff", 1),
+            ("gettext-1.0-skip-docs-examples-tests.diff", 1),
+        ]
+        self.patchLevel["1.0"] = 3
 
         self.defaultTarget = "1.0"
 
@@ -106,6 +109,8 @@ class Package(AutoToolsPackageBase):
             "gl_cv_libxml_force_included=no",
             "gl_cv_libxml_use_included=no",
         ]
+        if not self.buildTests:
+            self.subinfo.options.configure.args += ["--disable-tests"]
         if CraftCore.compiler.compiler.isGCCLike:
             self.subinfo.options.configure.ldflags = " -liconv -lxml2"
 
