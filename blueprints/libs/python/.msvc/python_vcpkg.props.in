@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- https://github.com/microsoft/vcpkg/blob/0e47c1985273129e4d0ee52ff73bed9125555de8/ports/python3/python_vcpkg.props.in -->
+<!-- https://github.com/microsoft/vcpkg/blob/ed403b337098c6dab8fbdf4dfdba9ec89612eb27/ports/python3/python_vcpkg.props.in -->
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemDefinitionGroup>
     <CLCompile>
@@ -21,10 +21,10 @@
 
       <!-- Extension modules -->
       <AdditionalDependencies Condition="'$(Configuration)|$(IncludeExtensions)' == 'Release|true'">
-        @{BZ2_RELEASE};@{EXPAT_RELEASE};@{FFI_RELEASE};@{LZMA_RELEASE};@{SQLITE_RELEASE};%(AdditionalDependencies)
+        @{BZ2_RELEASE};@{EXPAT_RELEASE};@{FFI_RELEASE};@{LZMA_RELEASE};@{MPDECIMAL_RELEASE};@{ZSTD_RELEASE};@{SQLITE_RELEASE};%(AdditionalDependencies)
       </AdditionalDependencies>
       <AdditionalDependencies Condition="'$(Configuration)|$(IncludeExtensions)' == 'Debug|true'">
-        @{BZ2_DEBUG};@{EXPAT_DEBUG};@{FFI_DEBUG};@{LZMA_DEBUG};@{SQLITE_DEBUG};%(AdditionalDependencies)
+        @{BZ2_DEBUG};@{EXPAT_DEBUG};@{FFI_DEBUG};@{LZMA_DEBUG};@{MPDECIMAL_DEBUG};@{ZSTD_DEBUG};@{SQLITE_DEBUG};%(AdditionalDependencies)
       </AdditionalDependencies>
     </Link>
 
@@ -43,10 +43,10 @@
 
       <!-- Extension modules -->
       <AdditionalDependencies Condition="'$(Configuration)|$(IncludeExtensions)' == 'Release|true'">
-        @{BZ2_RELEASE};@{EXPAT_RELEASE};@{FFI_RELEASE};@{LZMA_RELEASE};@{SQLITE_RELEASE};%(AdditionalDependencies)
+        @{BZ2_RELEASE};@{EXPAT_RELEASE};@{FFI_RELEASE};@{LZMA_RELEASE};@{MPDECIMAL_RELEASE};@{ZSTD_RELEASE};@{SQLITE_RELEASE};%(AdditionalDependencies)
       </AdditionalDependencies>
       <AdditionalDependencies Condition="'$(Configuration)|$(IncludeExtensions)' == 'Debug|true'">
-        @{BZ2_DEBUG};@{EXPAT_DEBUG};@{FFI_DEBUG};@{LZMA_DEBUG};@{SQLITE_DEBUG};%(AdditionalDependencies)
+        @{BZ2_DEBUG};@{EXPAT_DEBUG};@{FFI_DEBUG};@{LZMA_DEBUG};@{MPDECIMAL_DEBUG};@{ZSTD_DEBUG};@{SQLITE_DEBUG};%(AdditionalDependencies)
       </AdditionalDependencies>
     </Lib>
   </ItemDefinitionGroup>
