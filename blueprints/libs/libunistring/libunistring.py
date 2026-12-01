@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2018 Łukasz Wojniłowicz <lukasz.wojnilowicz@gmail.com>
 
 import info
+from CraftCore import CraftCore
 from Package.AutoToolsPackageBase import AutoToolsPackageBase
 from Utils import CraftHash
 
@@ -33,3 +34,5 @@ class Package(AutoToolsPackageBase):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.shell.useMSVCCompatEnv = True
+        if CraftCore.compiler.platform.isWindows:
+            self.subinfo.options.configure.args += ["--disable-namespacing"]
