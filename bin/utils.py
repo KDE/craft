@@ -38,6 +38,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import threading
 from pathlib import Path
 from typing import Iterable, Optional
 
@@ -48,6 +49,79 @@ from CraftOS.osutils import OsUtils
 from Utils.Arguments import Arguments
 from Utils.Dos2UnixFile import Dos2UnixFile
 from Utils.StageLogger import StageLogger
+
+try:
+    from rich.progress import (
+        BarColumn,
+        Progress,
+        TaskProgressColumn,
+        TextColumn,
+        TimeRemainingColumn,
+    )
+except ImportError:
+    Progress = None
+
+
+def richConsole():
+    console = CraftCore.debug.console
+    if Progress and console and console.is_terminal and not CraftCore.settings.ciMode:
+        return console
+    return None
+
+
+def _read7zProgress(stream, progress, task):
+    tail = b""
+    while chunk := stream.read1(4096):
+        data = tail + chunk
+        matches = re.findall(rb"(?:^|[\s\x08])(\d{1,3})%", data)
+        if matches:
+            progress.update(task, total=100, completed=int(matches[-1]))
+        tail = data[-8:]
+
+
+def _system7zWithProgress(command, description, pipeProcess=None, progressFromPipe=False) -> bool:
+    command = [str(x) for x in command]
+    if pipeProcess:
+        CraftCore.log.debug(f"executing command: {[str(x) for x in pipeProcess.args]!r} | {command!r}")
+    else:
+        CraftCore.log.debug(f"executing command: {command!r}")
+    try:
+        proc = subprocess.Popen(
+            command,
+            stdin=pipeProcess.stdout if pipeProcess else None,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT if progressFromPipe else subprocess.PIPE,
+        )
+    except Exception as e:
+        CraftCore.log.error(f"Failed to execute command: {command}: {e}")
+        return False
+    if pipeProcess:
+        pipeProcess.stdout.close()
+    progressStream, outputStream = (pipeProcess.stderr, proc.stdout) if progressFromPipe else (proc.stdout, proc.stderr)
+    output = []
+    reader = threading.Thread(target=lambda: output.append(outputStream.read()), daemon=True)
+    reader.start()
+    with Progress(
+        TextColumn("[bold blue]{task.description}"),
+        BarColumn(),
+        TaskProgressColumn(),
+        TimeRemainingColumn(),
+        console=richConsole(),
+        transient=True,
+    ) as progress:
+        _read7zProgress(progressStream, progress, progress.add_task(description, total=None))
+    proc.wait()
+    if pipeProcess:
+        pipeProcess.wait()
+    reader.join()
+    log = b"".join(output).decode("utf-8", errors="backslashreplace")
+    StageLogger.log(log)
+    CraftCore.log.debug(log)
+    if proc.returncode != 0:
+        CraftCore.log.warning(log)
+        CraftCore.log.info(f"Command {command} failed with exit code {proc.returncode}")
+        return False
+    return True
 
 
 def __locate7z():
@@ -114,9 +188,13 @@ def un7zip(fileName, destdir, flag=None, keepSymlinksOnWindows=True, extraArgs=[
     progressFlags = []
     type = []
     app = __locate7z()
-    if not ciMode and CraftCore.cache.checkCommandOutputFor(app, "-bs"):
+    supportsProgress = not ciMode and CraftCore.cache.checkCommandOutputFor(app, "-bs")
+    useRich = supportsProgress and richConsole() is not None
+    isTar = re.match(r"(.*\.tar.*$|.*\.tgz$)", fileName) and not fileName.endswith(".tar")
+    if supportsProgress:
         progressFlags = ["-bso2", "-bsp1"]
-        kw["stderr"] = subprocess.PIPE
+        if not useRich:
+            kw["stderr"] = subprocess.PIPE
 
     # allow up to 20 insane levels of symlinks
     # https://sourceforge.net/p/sevenzip/bugs/2593/
@@ -127,14 +205,14 @@ def un7zip(fileName, destdir, flag=None, keepSymlinksOnWindows=True, extraArgs=[
         # But git is an exe file renamed to 7z and we need to specify the type.
         # Yes it is an ugly hack.
         type = ["-t7z"]
-    if re.match(r"(.*\.tar.*$|.*\.tgz$)", fileName) and not fileName.endswith(".tar"):
+    if isTar:
         if progressFlags:
-            if ciMode:
-                progressFlags = []
-            else:
-                # print progress to stderr
-                progressFlags = ["-bsp2"]
-        kw["pipeProcess"] = subprocess.Popen([app, "x", fileName, "-so"] + extraArgs + progressFlags, stdout=subprocess.PIPE)
+            progressFlags = ["-bsp2"]
+        kw["pipeProcess"] = subprocess.Popen(
+            [app, "x", fileName, "-so"] + extraArgs + progressFlags,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE if useRich else None,
+        )
         if CraftCore.compiler.platform.isWindows:
             if progressFlags:
                 progressFlags = ["-bsp0"]
@@ -146,9 +224,12 @@ def un7zip(fileName, destdir, flag=None, keepSymlinksOnWindows=True, extraArgs=[
     else:
         command = [app, "x", "-r", "-y", f"-o{destdir}", fileName] + type + extraArgs + progressFlags
 
-    # While 7zip supports symlinks cmake 3.8.0 does not support symlinks
-    if not system(command, **kw):
+    if useRich:
+        if not _system7zWithProgress(command, f"Extracting {Path(fileName).name}", pipeProcess=kw.get("pipeProcess"), progressFromPipe=bool(isTar)):
+            return False
+    elif not system(command, **kw):
         return False
+    # While 7zip supports symlinks cmake 3.8.0 does not support symlinks
     if CraftCore.compiler.platform.isWindows and not keepSymlinksOnWindows:
         return replaceSymlinksWithCopies(destdir)
     return True
@@ -164,9 +245,12 @@ def compress(archive: Path, source: str) -> bool:
         flags = []
         if archive.suffix in {".appxsym", ".appxupload", ".msixupload"}:
             flags.append("-tzip")
+        useRich = False
         if not ciMode and CraftCore.cache.checkCommandOutputFor(app, "-bs"):
             flags += ["-bso2", "-bsp1"]
-            kw["stderr"] = subprocess.PIPE
+            useRich = richConsole() is not None
+            if not useRich:
+                kw["stderr"] = subprocess.PIPE
         if ".tar" in archive.suffixes:
             tar = CraftCore.cache.findApplication("tar")
             kw["pipeProcess"] = subprocess.Popen(
@@ -190,6 +274,8 @@ def compress(archive: Path, source: str) -> bool:
             command += [source]
         else:
             command += [os.path.join(source, "*")]
+        if useRich:
+            return _system7zWithProgress(command, f"Compressing {archive.name}", pipeProcess=kw.get("pipeProcess"))
         return system(command, displayProgress=True, **kw)
 
     def __tar(archive, source):

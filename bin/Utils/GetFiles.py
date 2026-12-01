@@ -53,13 +53,6 @@ except ImportError:
     Progress = None
 
 
-def _richConsole():
-    console = CraftCore.debug.console
-    if Progress and console and console.is_terminal and not CraftCore.settings.ciMode:
-        return console
-    return None
-
-
 def _downloadProgress(console):
     return Progress(
         TextColumn("[bold blue]{task.description}"),
@@ -84,7 +77,7 @@ def _contentLength(url) -> int | None:
 
 
 def _systemWithProgress(command, url, absFilename: Path) -> bool:
-    console = _richConsole()
+    console = utils.richConsole()
     if not console:
         return utils.system(command, displayProgress=True, logCommand=False, stderr=subprocess.STDOUT)
     command = [str(x) for x in command]
@@ -163,7 +156,7 @@ def getFile(url, destdir, filename="", quiet=None) -> bool:
         return True
 
     CraftCore.log.info(f"Downloading: {url} to {absFilename}")
-    console = _richConsole()
+    console = utils.richConsole()
     with _downloadProgress(console) if console else utils.ProgressBar() as progress:
         task = progress.add_task(absFilename.name, total=None) if console else None
 
