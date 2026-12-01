@@ -6,7 +6,7 @@ from Package.PipPackageBase import PipPackageBase
 
 class subinfo(info.infoclass):
     def setTargets(self):
-        for ver in ["1.9.0", "1.9.1"]:
+        for ver in ["1.9.0", "1.9.1", "1.9.8"]:
             self.svnTargets[ver] = ""
         self.defaultTarget = "1.9.8"
         self.releaseManagerId = 388662
