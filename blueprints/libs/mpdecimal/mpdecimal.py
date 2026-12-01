@@ -45,9 +45,7 @@ if CraftCore.compiler.compiler.isMSVC:
                 return False
             machine = "x64" if CraftCore.compiler.architecture.isX86_64 else "ansi64"
             debug = "1" if self.buildType() == "Debug" else "0"
-            return utils.system(
-                Arguments([self.makeProgram, self.makeOptions([f"MACHINE={machine}", f"DEBUG={debug}", f"{self._libName}.dll"])]), cwd=libDir
-            )
+            return utils.system(Arguments([self.makeProgram, self.makeOptions([f"MACHINE={machine}", f"DEBUG={debug}", f"{self._libName}.dll"])]), cwd=libDir)
 
         def install(self):
             self.cleanImage()
