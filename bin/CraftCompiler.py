@@ -21,9 +21,11 @@
 # LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
 # OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
 # SUCH DAMAGE.
+import functools
 import os
 import platform
 import re
+import subprocess
 import sys
 from enum import Enum, IntFlag, auto, unique
 from typing import Optional
@@ -622,7 +624,30 @@ class CraftCompiler(object):
 
     @property
     def isCrossCompiling(self) -> CraftBool:
-        return CraftBool(not self.platform.isNative or not self.architecture.isNative)
+        if not self.platform.isNative:
+            return CraftBool(True)
+        if self.architecture.isNative:
+            return CraftBool(False)
+        if ("Paths", "HostRoot") in CraftCore.settings:
+            return CraftBool(True)
+        return CraftBool(not self.hostCanRunTarget)
+
+    @property
+    def hostCanRunTarget(self) -> CraftBool:
+        host = self.hostArchitecture
+        target = self.architecture
+        if self.hostPlatform.isMacOS:
+            return CraftBool(host.isArm64 and target.isX86_64 and CraftCompiler._hasRosetta())
+        if self.hostPlatform.isWindows:
+            return CraftBool((host.isX86_64 and target.isX86_32) or (host.isArm64 and (target.isX86_64 or target.isX86_32)))
+        if self.hostPlatform.isLinux:
+            return CraftBool(host.isX86_64 and target.isX86_32)
+        return CraftBool(False)
+
+    @staticmethod
+    @functools.cache
+    def _hasRosetta() -> bool:
+        return subprocess.run(["/usr/bin/arch", "-x86_64", "/usr/bin/true"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
 
     @staticmethod
     def _detectHost() -> CraftCompilerSignature:

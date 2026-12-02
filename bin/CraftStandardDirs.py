@@ -55,6 +55,11 @@ class CraftStandardDirs(object):
     def craftHostRoot() -> Path:
         if not CraftCore.compiler.isCrossCompiling:
             return CraftCore.standardDirs.craftRoot()
+        if ("Paths", "HostRoot") not in CraftCore.settings:
+            hint = ", or install Rosetta with: softwareupdate --install-rosetta" if CraftCore.compiler.hostPlatform.isMacOS else ""
+            CraftCore.log.error(
+                f"{CraftCore.compiler.hostSignature} can't run binaries built for {CraftCore.compiler}, set [Paths] HostRoot to a native Craft root{hint}"
+            )
         return Path(CraftCore.settings.get("Paths", "HostRoot"))
 
     @staticmethod
