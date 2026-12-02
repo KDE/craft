@@ -457,6 +457,16 @@ class CraftCompiler(object):
             return architectures[self.key]
 
         @property
+        def vcvarsArchitecture(self):
+            architectures = {
+                CraftCompiler.Architecture.x86_32: "x86",
+                CraftCompiler.Architecture.x86_64: "amd64",
+                CraftCompiler.Architecture.arm32: "arm",
+                CraftCompiler.Architecture.arm64: "arm64",
+            }
+            return architectures[self.key]
+
+        @property
         def autotoolsArchitecture(self):
             architectures = {
                 CraftCompiler.Architecture.x86_32: "i686",

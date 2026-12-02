@@ -214,26 +214,18 @@ class SetupHelper(object):
         return SetupHelper._getOutput(command + args)[1]
 
     @staticmethod
+    def _vcvarsArchitecture(architecture) -> str:
+        host = CraftCore.compiler.hostArchitecture.vcvarsArchitecture
+        target = architecture.vcvarsArchitecture
+        return host if host == target else f"{host}_{target}"
+
+    @staticmethod
     def getMSVCEnv(
         version: int = 0,
         architecture=None,
         toolset=None,
     ) -> str:
-        if not architecture:
-            architecture = CraftCore.compiler.Architecture.x86_64
-        if CraftCore.compiler.architecture.isNative:
-            architectures = {
-                CraftCore.compiler.Architecture.x86_32: "amd64_x86",
-                CraftCore.compiler.Architecture.x86_64: "amd64",
-                CraftCore.compiler.Architecture.arm64: "arm64",
-            }
-        else:
-            architectures = {
-                CraftCore.compiler.Architecture.x86_32: "x86",
-                CraftCore.compiler.Architecture.x86_64: "x86_amd64",
-                CraftCore.compiler.Architecture.arm64: "amd64_arm64",
-            }
-        args = architectures[architecture.key]
+        args = SetupHelper._vcvarsArchitecture(architecture or CraftCore.compiler.hostArchitecture)
         path = ""
         # we prefer newer compiler that provide legacy toolchains
         if version:
