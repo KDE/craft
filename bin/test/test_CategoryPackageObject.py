@@ -1,10 +1,12 @@
 import tempfile
 from pathlib import Path
+from unittest import mock
 
 import CraftTestBase
 from Blueprints.CraftPackageObject import CategoryPackageObject, CraftPackageObject
 from CraftCompiler import CraftCompiler, CraftCompilerSignature
 from CraftCore import CraftCore
+from CraftSetupHelper import SetupHelper
 
 
 class TestCategoryPackageObjectIsActive(CraftTestBase.CraftTestBase):
@@ -238,3 +240,82 @@ class TestCategoryPackageObjectIsActive(CraftTestBase.CraftTestBase):
         self.assertTrue(Architecture.arm64e.isArm64)
         self.assertTrue(Architecture.arm64e.isArm64e)
         self.assertFalse(Architecture.arm64.isArm64e)
+
+
+class TestIsCrossCompiling(CraftTestBase.CraftTestBase):
+    def setUp(self):
+        super().setUp()
+        self._oldSignature = CraftCore.compiler.signature
+        self._oldHostSignature = CraftCore.compiler.hostSignature
+        self._hostRoot = ("Paths", "HostRoot") in CraftCore.settings
+        if self._hostRoot:
+            self._hostRootValue = CraftCore.settings.get("Paths", "HostRoot")
+            CraftCore.settings._config.remove_option("Paths", "HostRoot")
+
+    def tearDown(self):
+        CraftCore.compiler.signature = self._oldSignature
+        CraftCore.compiler.hostSignature = self._oldHostSignature
+        if self._hostRoot:
+            CraftCore.settings.set("Paths", "HostRoot", self._hostRootValue)
+        else:
+            CraftCore.settings._config.remove_option("Paths", "HostRoot")
+        super().tearDown()
+
+    def _setTarget(self, abi: str, host: str):
+        CraftCore.compiler.hostSignature = CraftCompilerSignature.parseAbi(host, None)
+        CraftCore.compiler.signature = CraftCompilerSignature.parseAbi(abi, CraftCore.compiler.hostSignature)
+
+    def test_native(self):
+        self._setTarget("windows-cl-msvc2022-x86_64", "windows-cl-msvc2022-x86_64")
+        self.assertFalse(CraftCore.compiler.isCrossCompiling)
+
+    def test_rosetta(self):
+        self._setTarget("macos-clang-x86_64", "macos-clang-arm64")
+        with mock.patch.object(CraftCompiler, "_hasRosetta", return_value=True):
+            self.assertFalse(CraftCore.compiler.isCrossCompiling)
+            CraftCore.settings.set("Paths", "HostRoot", "/tmp/host")
+            self.assertTrue(CraftCore.compiler.isCrossCompiling)
+
+    def test_noRosetta(self):
+        self._setTarget("macos-clang-x86_64", "macos-clang-arm64")
+        with mock.patch.object(CraftCompiler, "_hasRosetta", return_value=False):
+            self.assertTrue(CraftCore.compiler.isCrossCompiling)
+
+    def test_macX86ToArm(self):
+        self._setTarget("macos-clang-arm64", "macos-clang-x86_64")
+        self.assertTrue(CraftCore.compiler.isCrossCompiling)
+
+    def test_windowsEmulation(self):
+        for abi, host in [
+            ("windows-cl-msvc2022-x86_32", "windows-cl-msvc2022-x86_64"),
+            ("windows-cl-msvc2022-x86_64", "windows-cl-msvc2022-arm64"),
+            ("windows-cl-msvc2022-x86_32", "windows-cl-msvc2022-arm64"),
+        ]:
+            with self.subTest(abi=abi, host=host):
+                self._setTarget(abi, host)
+                self.assertFalse(CraftCore.compiler.isCrossCompiling)
+
+    def test_windowsX64ToArm(self):
+        self._setTarget("windows-cl-msvc2022-arm64", "windows-cl-msvc2022-x86_64")
+        self.assertTrue(CraftCore.compiler.isCrossCompiling)
+
+    def test_linuxMultilib(self):
+        self._setTarget("linux-gcc-x86_32", "linux-gcc-x86_64")
+        self.assertFalse(CraftCore.compiler.isCrossCompiling)
+
+    def test_android(self):
+        self._setTarget("android-clang-arm64", "linux-gcc-x86_64")
+        self.assertTrue(CraftCore.compiler.isCrossCompiling)
+
+    def test_vcvarsArchitecture(self):
+        for host, target, expected in [
+            ("windows-cl-msvc2022-x86_64", "windows-cl-msvc2022-x86_64", "amd64"),
+            ("windows-cl-msvc2022-x86_64", "windows-cl-msvc2022-x86_32", "amd64_x86"),
+            ("windows-cl-msvc2022-x86_64", "windows-cl-msvc2022-arm64", "amd64_arm64"),
+            ("windows-cl-msvc2022-arm64", "windows-cl-msvc2022-arm64", "arm64"),
+            ("windows-cl-msvc2022-arm64", "windows-cl-msvc2022-x86_64", "arm64_amd64"),
+            ("windows-cl-msvc2022-arm64", "windows-cl-msvc2022-x86_32", "arm64_x86"),
+        ]:
+            with self.subTest(host=host, target=target):
+                self._setTarget(target, host)
+                self.assertEqual(SetupHelper._vcvarsArchitecture(CraftCore.compiler.architecture), expected)
