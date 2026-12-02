@@ -231,6 +231,15 @@ class InstallDB(object):
         rows = cursor.fetchall()
         return [(InstallPackage(cursor, row[0]), row[1]) for row in rows]
 
+    def getOwnersOfFile(self, filename) -> list[str]:
+        cursor = self.connection.cursor()
+        cmd = """SELECT DISTINCT packageList.packagePath FROM fileList
+                 JOIN packageList ON fileList.packageId = packageList.packageId
+                 WHERE fileList.filename = ?;"""
+        InstallDB.log(f"executing sqlcmd {cmd!r} with parameter {filename}")
+        cursor.execute(cmd, (str(filename),))
+        return [row[0] for row in cursor.fetchall()]
+
     def addInstalled(self, package, version, ignoreInstalled=False, revision="", cacheVersion=None):
         """adds an installed package"""
         cursor = self.connection.cursor()

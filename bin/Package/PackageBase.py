@@ -47,9 +47,14 @@ class PackageBase(CraftBase):
         copiedFiles = []  # will be populated by the next call
         if not dbOnly:
             if not self.subinfo.options.qmerge.allowOverwrite:
-                clashes = self._findClashingFiles(CraftCore.standardDirs.craftRoot())
+                craftRoot = CraftCore.standardDirs.craftRoot()
+                clashes = self._findClashingFiles(craftRoot)
                 if clashes:
-                    CraftCore.log.error(f"{self} would overwrite the following files:\n" + "\n".join(str(f) for f in clashes))
+                    lines = []
+                    for f in clashes:
+                        owners = CraftCore.installdb.getOwnersOfFile(os.path.relpath(f, craftRoot))
+                        lines.append(f"{f} (installed by {', '.join(owners)})" if owners else f"{f} (not owned by any package)")
+                    CraftCore.log.error(f"{self} would overwrite the following files:\n" + "\n".join(lines))
                     return False
             for imageDir in [self.imageDir(), self.symbolsImageDir()]:
                 if imageDir.exists():
