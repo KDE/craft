@@ -95,6 +95,7 @@ class Package(AutoToolsPackageBase):
         self.subinfo.options.configure.args += [
             "--disable-java",
             "--disable-native-java",
+            "--disable-csharp",
             "--enable-nls",
             "--enable-c++",
             "--with-included-libintl",

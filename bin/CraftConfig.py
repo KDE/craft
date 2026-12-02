@@ -50,6 +50,9 @@ class CraftConfig(object):
         if self.version < 7:
             self._setAliasesV6()
 
+        if self.version < 8:
+            self._setAliasesV7()
+
         self._warned = set()
 
     @staticmethod
@@ -73,6 +76,9 @@ class CraftConfig(object):
     @staticmethod
     def _craftRoot():
         return Path(os.path.abspath(os.path.join(CraftConfig._craftBin(), "..", "..")))
+
+    def _setAliasesV7(self):
+        self.addAlias("Tools", "DownloadConnectTimeout", "Tools", "DownloadConnecTimeout")
 
     def _setAliasesV6(self):
         self.addAlias("CodeSigning", "CommonName", "CodeSigning", "SubjectName")
