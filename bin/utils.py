@@ -417,63 +417,6 @@ def replaceVCSUrl(Url):
     return Url
 
 
-def createImportLibs(dll_name, basepath):
-    """creating the import libraries for the other compiler(if ANSI-C libs)"""
-
-    dst = os.path.join(basepath, "lib")
-    if not os.path.exists(dst):
-        os.mkdir(dst)
-
-    # check whether the required binary tools exist
-    HAVE_GENDEF = CraftCore.cache.findApplication("gendef") is not None
-    USE_GENDEF = HAVE_GENDEF
-    HAVE_LIB = CraftCore.cache.findApplication("lib") is not None
-    HAVE_DLLTOOL = CraftCore.cache.findApplication("dlltool") is not None
-
-    CraftCore.log.debug(f"gendef found: {HAVE_GENDEF}")
-    CraftCore.log.debug(f"gendef used: {USE_GENDEF}")
-    CraftCore.log.debug(f"lib found: {HAVE_LIB}")
-    CraftCore.log.debug(f"dlltool found: {HAVE_DLLTOOL}")
-
-    dllpath = os.path.join(basepath, "bin", "%s.dll" % dll_name)
-    defpath = os.path.join(basepath, "lib", "%s.def" % dll_name)
-    exppath = os.path.join(basepath, "lib", "%s.exp" % dll_name)
-    imppath = os.path.join(basepath, "lib", "%s.lib" % dll_name)
-    gccpath = os.path.join(basepath, "lib", "%s.dll.a" % dll_name)
-
-    if not HAVE_GENDEF and os.path.exists(defpath):
-        HAVE_GENDEF = True
-        USE_GENDEF = False
-    if not HAVE_GENDEF:
-        CraftCore.log.warning("system does not have gendef.exe")
-        return False
-    if not HAVE_LIB and not os.path.isfile(imppath):
-        CraftCore.log.warning("system does not have lib.exe (from msvc)")
-    if not HAVE_DLLTOOL and not os.path.isfile(gccpath):
-        CraftCore.log.warning("system does not have dlltool.exe")
-
-    # create .def
-    if USE_GENDEF:
-        cmd = "gendef - %s -a > %s " % (dllpath, defpath)
-        system(cmd)
-
-    if HAVE_LIB and not os.path.isfile(imppath):
-        # create .lib
-        cmd = "lib /machine:x86 /def:%s /out:%s" % (defpath, imppath)
-        system(cmd)
-
-    if HAVE_DLLTOOL and not os.path.isfile(gccpath):
-        # create .dll.a
-        cmd = "dlltool -d %s -l %s -k" % (defpath, gccpath)
-        system(cmd)
-
-    if os.path.exists(defpath):
-        os.remove(defpath)
-    if os.path.exists(exppath):
-        os.remove(exppath)
-    return True
-
-
 def createSymlink(source, linkName, useAbsolutePath=False, targetIsDirectory=False):
     if not useAbsolutePath and os.path.isabs(linkName):
         srcPath = linkName
