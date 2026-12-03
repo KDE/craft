@@ -35,7 +35,16 @@ class subinfo(info.infoclass):
         self.patchToApply["3.11.7"] = [("0018-fix-sysconfig-include.patch", 1)]
         self.patchToApply["3.11.11"] = [("0018-fix-sysconfig-include.patch", 1)]
         self.patchToApply["3.12.13"] = [("0018-fix-sysconfig-include.patch", 1)]
-        self.patchToApply["3.14.10"] = [("0018-fix-sysconfig-include-3.14.patch", 1), ("0019-openssl-4-3.14.patch", 1)]
+        self.patchToApply["3.14.10"] = [
+            ("0018-fix-sysconfig-include-3.14.patch", 1),
+            ("0019-openssl-4-3.14.patch", 1),
+            ("6fea59a043a6467bfccc15f1c4c71c26aefd0a23.patch", 1),
+            ("71a0b044789efe2583ff9b9e3d28528e9dd20f7f.patch", 1),
+            ("7d9da9208fc3dc126bebca6844dfe312afc43c34.patch", 1),
+            ("ac1d49f4fbb33941475c5aa3cb663ab39d64cb73.patch", 1),
+            ("8aa5d657e4d3f1a4cca5ff6c976e2e868e0a9056.patch", 1),
+            ("823087b4f5df6f6e6bf70bfd231fb5c5ecfc40b7.patch", 1),
+        ]
 
         if CraftCore.compiler.compiler.isMSVC:
             self.patchToApply["3.11.7"] += [(".msvc/patches", 1)]
@@ -54,6 +63,7 @@ class subinfo(info.infoclass):
 
         self.patchLevel["3.11.7"] = 3
         self.patchLevel["3.11.11"] = 1
+        self.patchLevel["3.14.10"] = 1
 
         self.defaultTarget = "3.14.10"
 
