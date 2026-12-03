@@ -345,7 +345,7 @@ def setUp(args):
     boot.setSettingsValue("General", "ABI", abi)
 
     if CraftBootstrap.isWin():
-        boot.setSettingsValue("Compile", "MakeProgram", "mingw32-make" if "mingw" in abi else "jom")
+        boot.setSettingsValue("Compile", "MakeProgram", "mingw32-make" if "-gcc-" in abi else "jom")
     else:
         boot.setSettingsValue("Compile", "MakeProgram", "make")
 
