@@ -1,0 +1,58 @@
+From 8df3b31c75002db7ca1025b3bf1314df6eb6b1d6 Mon Sep 17 00:00:00 2001
+From: Hannah von Reth <vonreth@kde.org>
+Date: Thu, 3 Dec 2026 12:53:14 +0100
+Subject: [PATCH 3/3] Name the shared library zlib1 on Windows
+
+---
+ CMakeLists.txt  | 16 +++++++++++-----
+ zlib.pc.cmakein |  2 +-
+ 2 files changed, 12 insertions(+), 6 deletions(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 135d8cc..8ff0d61 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -194,6 +194,12 @@ else()
+     set(pc_libdir "\${exec_prefix}/${CMAKE_INSTALL_LIBDIR}")
+ endif()
+ 
++if(WIN32)
++    set(ZLIB_NAME zlib1)
++else()
++    set(ZLIB_NAME z)
++endif()
++
+ configure_file(${zlib_SOURCE_DIR}/zlib.pc.cmakein ${ZLIB_PC} @ONLY)
+ configure_file(${zlib_BINARY_DIR}/zconf.h.cmakein ${zlib_BINARY_DIR}/zconf.h)
+ configure_file(${zlib_BINARY_DIR}/zlib.def.cmakein ${zlib_BINARY_DIR}/zlib.def)
+@@ -275,11 +281,11 @@ if(ZLIB_BUILD_SHARED)
+             EXPORT_NAME ZLIB
+             PUBLIC_HEADER "${ZLIB_PUBLIC_HDRS}")
+ 
+-    if(MSVC)
+-        set_target_properties(zlib PROPERTIES OUTPUT_NAME libz)
+-    else(MSVC)
+-        set_target_properties(zlib PROPERTIES OUTPUT_NAME z)
+-    endif(MSVC)
++    set_target_properties(zlib PROPERTIES OUTPUT_NAME ${ZLIB_NAME})
++
++    if(MINGW)
++        set_target_properties(zlib PROPERTIES PREFIX "")
++    endif(MINGW)
+ 
+     if(UNIX
+         AND NOT APPLE
+diff --git a/zlib.pc.cmakein b/zlib.pc.cmakein
+index c8edaf6..f8eed02 100644
+--- a/zlib.pc.cmakein
++++ b/zlib.pc.cmakein
+@@ -10,5 +10,5 @@ Version: @zlib_VERSION@
+ License: Zlib
+ 
+ Requires:
+-Libs: -L${libdir} -L${sharedlibdir} -lz
++Libs: -L${libdir} -L${sharedlibdir} -l@ZLIB_NAME@
+ Cflags: -I${includedir}
+-- 
+2.55.0
+

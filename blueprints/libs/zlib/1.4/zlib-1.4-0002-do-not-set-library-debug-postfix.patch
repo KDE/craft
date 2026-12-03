@@ -1,0 +1,25 @@
+From d83b6d29ae116e85651abb5c3e910e2185ddf674 Mon Sep 17 00:00:00 2001
+From: Matthieu Gallien <matthieu.gallien@nextcloud.com>
+Date: Fri, 24 Apr 2026 17:36:48 +0200
+Subject: [PATCH 2/3] do not set library debug postfix
+
+Signed-off-by: Matthieu Gallien <matthieu.gallien@nextcloud.com>
+---
+ CMakeLists.txt | 1 -
+ 1 file changed, 1 deletion(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 2ccbab9..135d8cc 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -235,7 +235,6 @@ set(ZLIB_SRCS
+ 
+ if(WIN32)
+     set(zlib_static_suffix "s")
+-    set(CMAKE_DEBUG_POSTFIX "d")
+ endif(WIN32)
+ 
+ if(ZLIB_BUILD_SHARED)
+-- 
+2.55.0
+

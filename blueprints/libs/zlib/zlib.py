@@ -16,7 +16,7 @@ class subinfo(info.infoclass):
         self.webpage = "https://www.zlib.net"
         self.releaseManagerId = 5303
 
-        for ver in ["1.3", "1.3.1", "1.3.2"]:
+        for ver in ["1.3", "1.3.1", "1.3.2", "1.4"]:
             self.targets[ver] = f"https://github.com/madler/zlib/releases/download/v{ver}/zlib-{ver}.tar.xz"
             self.targetInstSrc[ver] = f"zlib-{ver}"
         self.patchToApply["1.3"] = [
@@ -49,6 +49,12 @@ class subinfo(info.infoclass):
         ]
         self.patchLevel["1.3.2"] = 2
 
+        self.patchToApply["1.4"] = [
+            ("1.4/zlib-1.4-0001-don-t-conditonlessly-define-Z_HAVE_UNISTD_H.patch", 1),
+            ("1.4/zlib-1.4-0002-do-not-set-library-debug-postfix.patch", 1),
+            ("1.4/zlib-1.4-0003-Name-the-shared-library-zlib1-on-Windows.patch", 1),
+        ]
+
         self.targetDigests["1.3"] = (
             ["8a9ba2898e1d0d774eca6ba5b4627a11e5588ba85c8851336eb38de4683050a7"],
             CraftHash.HashAlgorithm.SHA256,
@@ -61,11 +67,15 @@ class subinfo(info.infoclass):
             ["d7a0654783a4da529d1bb793b7ad9c3318020af77667bcae35f95d0e42a792f3"],
             CraftHash.HashAlgorithm.SHA256,
         )
+        self.targetDigests["1.4"] = (
+            ["4f11c512053d7bab8d9e9b89bde3575add3e4c50a383b42ef6cb837035fc5a7c"],
+            CraftHash.HashAlgorithm.SHA256,
+        )
 
         self.description = "The zlib compression and decompression library"
         self.webpage = "https://www.zlib.net"
         self.releaseManagerId = 5303
-        self.defaultTarget = "1.3.2"
+        self.defaultTarget = "1.4"
 
     def setDependencies(self):
         self.runtimeDependencies["virtual/base"] = None
