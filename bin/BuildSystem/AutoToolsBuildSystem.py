@@ -7,7 +7,7 @@ import stat
 from pathlib import Path
 
 import utils
-from Blueprints.CraftPackageObject import CraftPackageObject
+from Blueprints.CraftPackageObject import BlueprintException, CraftPackageObject
 from BuildSystem.BuildSystemBase import BuildSystemBase
 from CraftCore import CraftCore
 from CraftOS.osutils import OsUtils
@@ -54,7 +54,10 @@ class AutoToolsBuildSystem(BuildSystemBase):
     @property
     def makeProgram(self):
         if CraftCore.compiler.platform.isWindows:
-            return CraftCore.cache.findApplication("make", CraftCore.standardDirs.msysDir() / "usr/bin")
+            msysBin = CraftCore.standardDirs.msysDir() / "usr/bin"
+            if not (make := CraftCore.cache.findApplication("make", msysBin)):
+                raise BlueprintException(f"Failed to find make in {msysBin}, is dev-utils/msys-base installed?", self.package)
+            return make
         else:
             return super().makeProgram
 
