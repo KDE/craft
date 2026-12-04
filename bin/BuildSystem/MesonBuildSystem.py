@@ -58,6 +58,8 @@ class MesonBuildSystem(BuildSystemBase):
             env["LDFLAGS"] = f"-L{CraftStandardDirs.craftRoot() / 'lib'} {env['LDFLAGS']}"
             env["CFLAGS"] = f"-I{CraftStandardDirs.craftRoot() / 'include'} {env['CFLAGS']}"
             env["CXXFLAGS"] = f"-I{CraftStandardDirs.craftRoot() / 'include'} {env['CXXFLAGS']}"
+            env["OBJCFLAGS"] = f"-I{CraftStandardDirs.craftRoot() / 'include'} {os.environ.get('OBJCFLAGS', '')}"
+            env["OBJCXXFLAGS"] = f"-I{CraftStandardDirs.craftRoot() / 'include'} {os.environ.get('OBJCXXFLAGS', '')}"
         return env
 
     def configureOptions(self, defines=""):
