@@ -198,7 +198,7 @@ def wgetFile(url, destdir, filename, quiet):
 
 def wget2File(wgetCommand, url, destdir, filename, quiet):
     """download file with wget from 'url' into 'destdir', if filename is given to the file specified"""
-    command = [wgetCommand, "--continue", "--metalink=off"]
+    command = [wgetCommand, "--continue", "--metalink=off", "--no-compression"]
     if timeout := CraftCore.settings.getInt("Tools", "DownloadConnectTimeout", 0):
         command += [f"--connect-timeout={timeout}"]
     # the default of 20 might not be enough for sourceforge ...
