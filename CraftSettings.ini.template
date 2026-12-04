@@ -42,6 +42,7 @@ KF6HostToolingCMakePath = /opt/nativetooling6/lib/x86_64-linux-gnu/cmake/
 ## Possible Backends:
 ## SnoreToast: simple command line util for Windows notifications
 ## TerminalNotifier: simple command line util for MacOS notifications
+## NotifySend: notify-send from libnotify for Linux notifications
 ## None: Disable notifications
 #Notify = SnoreToast
 

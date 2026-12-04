@@ -688,6 +688,8 @@ def notify(title, message, alertClass=None, log=True):
     default = ""
     if CraftCore.compiler.platform.isMacOS:
         default = "TerminalNotifier"
+    elif CraftCore.compiler.hostPlatform.isLinux:
+        default = "NotifySend"
     backends = CraftCore.settings.getList("General", "Notify", default)
 
     if backends == ["None"]:
