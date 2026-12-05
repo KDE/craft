@@ -55,7 +55,11 @@ class CraftCompilerSignature(object):
             # I'm pretty sure there is a more elegant solution
             self.compiler = CraftCompiler.Compiler.MinGW
 
-        if not host or self.architecture.key == host.architecture.key:
+        if (
+            not host
+            or self.architecture.key == host.architecture.key
+            or (self.platform & host.platform and CraftCompiler.hostCanRun(host.platform, host.architecture, self.architecture))
+        ):
             self.architecture |= CraftCompiler.Architecture.Native
 
         if not host or self.platform & host.platform:
@@ -636,21 +640,27 @@ class CraftCompiler(object):
     def isCrossCompiling(self) -> CraftBool:
         if not self.platform.isNative:
             return CraftBool(True)
-        if self.architecture.isNative:
+        if self.isHostArchitecture:
             return CraftBool(False)
         if ("Paths", "HostRoot") in CraftCore.settings:
             return CraftBool(True)
         return CraftBool(not self.hostCanRunTarget)
 
     @property
+    def isHostArchitecture(self) -> CraftBool:
+        return CraftBool(self.architecture.key == self.hostArchitecture.key)
+
+    @property
     def hostCanRunTarget(self) -> CraftBool:
-        host = self.hostArchitecture
-        target = self.architecture
-        if self.hostPlatform.isMacOS:
+        return CraftCompiler.hostCanRun(self.hostPlatform, self.hostArchitecture, self.architecture)
+
+    @staticmethod
+    def hostCanRun(hostPlatform: Platforms, host: Architecture, target: Architecture) -> CraftBool:
+        if hostPlatform.isMacOS:
             return CraftBool(host.isArm64 and target.isX86_64 and CraftCompiler._hasRosetta())
-        if self.hostPlatform.isWindows:
+        if hostPlatform.isWindows:
             return CraftBool((host.isX86_64 and target.isX86_32) or (host.isArm64 and (target.isX86_64 or target.isX86_32)))
-        if self.hostPlatform.isLinux:
+        if hostPlatform.isLinux:
             return CraftBool(host.isX86_64 and target.isX86_32)
         return CraftBool(False)
 

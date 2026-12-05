@@ -23,7 +23,7 @@ class AutoToolsBuildSystem(BuildSystemBase):
         if (
             CraftCore.compiler.platform.isLinux
             and CraftCore.compiler.compiler.isGCC
-            and not CraftCore.compiler.architecture.isNative
+            and not CraftCore.compiler.isHostArchitecture
             and CraftCore.compiler.architecture.isX86_32
         ):
             self.platform = Arguments(["--host=i686-pc-linux-gnu"])

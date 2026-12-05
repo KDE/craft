@@ -22,9 +22,10 @@ class TestCategoryPackageObjectIsActive(CraftTestBase.CraftTestBase):
         self.blueprintDir.cleanup()
         super().tearDown()
 
-    def _setTarget(self, abi: str, host: str = None):
+    def _setTarget(self, abi: str, host: str = None, rosetta: bool = False):
         hostSignature = CraftCompilerSignature.parseAbi(host, None) if host else None
-        CraftCore.compiler.signature = CraftCompilerSignature.parseAbi(abi, hostSignature)
+        with mock.patch.object(CraftCompiler, "_hasRosetta", return_value=rosetta):
+            CraftCore.compiler.signature = CraftCompilerSignature.parseAbi(abi, hostSignature)
 
     def _category(self, path: str, **general) -> CategoryPackageObject:
         localPath = self.blueprintRoot / path
@@ -83,7 +84,15 @@ class TestCategoryPackageObjectIsActive(CraftTestBase.CraftTestBase):
         self.assertFalse(self._category("x86_64", architecture="x86_64").isActive)
         self.assertFalse(self._category("notArm64", architecture="~arm64").isActive)
 
-    def test_architectureMacX86CrossRosetta(self):
+    def test_architectureMacX86Rosetta(self):
+        self._setTarget("macos-clang-x86_64", "macos-clang-arm64", rosetta=True)
+        self.assertTrue(CraftCore.compiler.architecture.isNative)
+        self.assertFalse(self._category("arm64", architecture="arm64").isActive)
+        self.assertTrue(self._category("native", architecture="Native").isActive)
+        self.assertTrue(self._category("x86_64", architecture="x86_64").isActive)
+        self.assertFalse(self._category("notNative", architecture="~Native").isActive)
+
+    def test_architectureMacX86CrossNoRosetta(self):
         self._setTarget("macos-clang-x86_64", "macos-clang-arm64")
         self.assertFalse(CraftCore.compiler.architecture.isNative)
         self.assertFalse(self._category("arm64", architecture="arm64").isActive)
@@ -261,16 +270,20 @@ class TestIsCrossCompiling(CraftTestBase.CraftTestBase):
             CraftCore.settings._config.remove_option("Paths", "HostRoot")
         super().tearDown()
 
-    def _setTarget(self, abi: str, host: str):
+    def _setTarget(self, abi: str, host: str, rosetta: bool = False):
         CraftCore.compiler.hostSignature = CraftCompilerSignature.parseAbi(host, None)
-        CraftCore.compiler.signature = CraftCompilerSignature.parseAbi(abi, CraftCore.compiler.hostSignature)
+        with mock.patch.object(CraftCompiler, "_hasRosetta", return_value=rosetta):
+            CraftCore.compiler.signature = CraftCompilerSignature.parseAbi(abi, CraftCore.compiler.hostSignature)
 
     def test_native(self):
         self._setTarget("windows-cl-msvc2022-x86_64", "windows-cl-msvc2022-x86_64")
         self.assertFalse(CraftCore.compiler.isCrossCompiling)
+        self.assertTrue(CraftCore.compiler.isHostArchitecture)
 
     def test_rosetta(self):
-        self._setTarget("macos-clang-x86_64", "macos-clang-arm64")
+        self._setTarget("macos-clang-x86_64", "macos-clang-arm64", rosetta=True)
+        self.assertTrue(CraftCore.compiler.architecture.isNative)
+        self.assertFalse(CraftCore.compiler.isHostArchitecture)
         with mock.patch.object(CraftCompiler, "_hasRosetta", return_value=True):
             self.assertFalse(CraftCore.compiler.isCrossCompiling)
             CraftCore.settings.set("Paths", "HostRoot", "/tmp/host")
@@ -278,8 +291,14 @@ class TestIsCrossCompiling(CraftTestBase.CraftTestBase):
 
     def test_noRosetta(self):
         self._setTarget("macos-clang-x86_64", "macos-clang-arm64")
+        self.assertFalse(CraftCore.compiler.architecture.isNative)
         with mock.patch.object(CraftCompiler, "_hasRosetta", return_value=False):
             self.assertTrue(CraftCore.compiler.isCrossCompiling)
+
+    def test_androidOnRosettaHost(self):
+        self._setTarget("android-clang-x86_64", "macos-clang-arm64", rosetta=True)
+        self.assertFalse(CraftCore.compiler.architecture.isNative)
+        self.assertTrue(CraftCore.compiler.isCrossCompiling)
 
     def test_macX86ToArm(self):
         self._setTarget("macos-clang-arm64", "macos-clang-x86_64")
@@ -294,6 +313,8 @@ class TestIsCrossCompiling(CraftTestBase.CraftTestBase):
             with self.subTest(abi=abi, host=host):
                 self._setTarget(abi, host)
                 self.assertFalse(CraftCore.compiler.isCrossCompiling)
+                self.assertTrue(CraftCore.compiler.architecture.isNative)
+                self.assertFalse(CraftCore.compiler.isHostArchitecture)
 
     def test_windowsX64ToArm(self):
         self._setTarget("windows-cl-msvc2022-arm64", "windows-cl-msvc2022-x86_64")
@@ -302,6 +323,8 @@ class TestIsCrossCompiling(CraftTestBase.CraftTestBase):
     def test_linuxMultilib(self):
         self._setTarget("linux-gcc-x86_32", "linux-gcc-x86_64")
         self.assertFalse(CraftCore.compiler.isCrossCompiling)
+        self.assertTrue(CraftCore.compiler.architecture.isNative)
+        self.assertFalse(CraftCore.compiler.isHostArchitecture)
 
     def test_android(self):
         self._setTarget("android-clang-arm64", "linux-gcc-x86_64")

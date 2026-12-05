@@ -32,7 +32,7 @@ class Package(BinaryPackageBase):
             appPath /= "7za.exe"
         else:
             appPath /= "7zz"
-        if CraftCore.compiler.platform.isMacOS and not CraftCore.compiler.architecture.isNative:
+        if CraftCore.compiler.platform.isMacOS and not CraftCore.compiler.isHostArchitecture:
             args = ["-arch", CraftCore.compiler.hostArchitecture.key.name.lower(), str(appPath)]
             appPath = "arch"
         # on Windows, we expect the file to be called 7za, the same applies to craft itself.

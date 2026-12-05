@@ -185,10 +185,10 @@ class PackageMSys(AutoToolsPackageBase):
         self.subinfo.options.configure.noLibDir = True
         self.subinfo.options.install.args += ["install_sw"]
 
-        if CraftCore.compiler.compiler.isGCC and not CraftCore.compiler.architecture.isNative and CraftCore.compiler.architecture.isX86_32:
+        if CraftCore.compiler.compiler.isGCC and not CraftCore.compiler.isHostArchitecture and CraftCore.compiler.architecture.isX86_32:
             self.subinfo.options.configure.args += ["linux-x86"]
             self.subinfo.options.configure.projectFile = "Configure"
-        if CraftCore.compiler.platform.isMacOS and not CraftCore.compiler.architecture.isNative:
+        if CraftCore.compiler.platform.isMacOS and not CraftCore.compiler.isHostArchitecture:
             self.subinfo.options.configure.args += [f"darwin64-{CraftCore.compiler.architecture.key.name.lower()}"]
 
     def install(self):

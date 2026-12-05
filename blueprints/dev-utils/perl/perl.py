@@ -148,11 +148,11 @@ class PackageAutoTools(AutoToolsPackageBase):
 
         cflags = self.shell.environment["CFLAGS"]
         ldflags = self.shell.environment["LDFLAGS"]
-        if CraftCore.compiler.compiler.isGCC and not CraftCore.compiler.architecture.isNative and CraftCore.compiler.architecture.isX86_32:
+        if CraftCore.compiler.compiler.isGCC and not CraftCore.compiler.isHostArchitecture and CraftCore.compiler.architecture.isX86_32:
             cflags += " -m32"
             ldflags += " -m32"
             self.subinfo.options.configure.args += ["-Alddlflags=-m32 -shared", "-Uuse64bitint -Uuse64bitall"]
-        if CraftCore.compiler.platform.isMacOS and not CraftCore.compiler.architecture.isNative:
+        if CraftCore.compiler.platform.isMacOS and not CraftCore.compiler.isHostArchitecture:
             cflags = f"-arch {CraftCore.compiler.architecture.key.name.lower()} {cflags}"
             ldflags = f"-arch {CraftCore.compiler.architecture.key.name.lower()} {ldflags}"
             self.subinfo.options.configure.args += [
