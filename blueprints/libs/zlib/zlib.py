@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 import info
+import utils
 from CraftCore import CraftCore
 from Package.AutoToolsPackageBase import AutoToolsPackageBase
 from Package.CMakePackageBase import CMakePackageBase
@@ -54,6 +55,7 @@ class subinfo(info.infoclass):
             ("1.4/zlib-1.4-0002-do-not-set-library-debug-postfix.patch", 1),
             ("1.4/zlib-1.4-0003-Name-the-shared-library-zlib1-on-Windows.patch", 1),
         ]
+        self.patchLevel["1.4"] = 1
 
         self.targetDigests["1.3"] = (
             ["8a9ba2898e1d0d774eca6ba5b4627a11e5588ba85c8851336eb38de4683050a7"],
@@ -87,6 +89,12 @@ if CraftCore.compiler.platform.isWindows or CraftCore.compiler.platform.isMacOS:
         def __init__(self, **kwargs):
             super().__init__(**kwargs)
             self.subinfo.options.configure.args += [f"-DINSTALL_PKGCONFIG_DIR={CraftCore.standardDirs.craftRoot() / 'lib/pkgconfig'}"]
+
+        def postInstall(self):
+            if CraftCore.compiler.compiler.isMinGW:
+                lib = self.imageDir() / "lib"
+                return utils.copyFile(lib / "libzlib1.dll.a", lib / "libz.dll.a", linkOnly=False)
+            return True
 
 else:
 
