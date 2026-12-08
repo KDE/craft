@@ -10,8 +10,9 @@ class subinfo(info.infoclass):
             self.targets[ver] = f"https://github.com/win-iconv/win-iconv/archive/v{ver}.tar.gz"
             self.archiveNames[ver] = f"win-iconv-{ver}.tar.gz"
             self.targetInstSrc[ver] = f"win-iconv-{ver}"
-        self.patchToApply["0.0.8"] = [("iconv-0.0.8-20250413.diff", 1)]
-        self.patchToApply["0.0.10"] = [("iconv-0.0.8-20250413.diff", 1)]
+            if ver != "0.0.7":
+                self.patchToApply[ver] = [("iconv-0.0.8-20250413.diff", 1)]
+        self.patchLevel["0.0.11"] = 1
 
         self.targetDigests["0.0.8"] = (["23adea990a8303c6e69e32a64a30171efcb1b73824a1c2da1bbf576b0ae7c520"], CraftHash.HashAlgorithm.SHA256)
         self.targetDigests["0.0.10"] = (["58493387c7c9c70d61e711ec2feec5db0a59d164556642d2b427dde4ef756bc1"], CraftHash.HashAlgorithm.SHA256)
