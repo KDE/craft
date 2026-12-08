@@ -86,7 +86,7 @@ def handlePackage(package, buildAction, directTargets):
         CraftCore.debug.debug_line()
         CraftCore.debug.step(f"Handling package: {package}, action: {buildAction}")
 
-        if CraftCore.compiler.isCrossCompiling:
+        if CraftCore.compiler.isCrossCompiling and not CraftCore.compiler.platform.isAndroid:
             CraftCore.debug.debug_line()
             CraftCore.debug.step(f"Handling package: {package}, action: {buildAction} on non-native platform")
             # todo: at least cache the host env....

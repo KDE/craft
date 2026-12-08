@@ -53,7 +53,7 @@ class CraftStandardDirs(object):
 
     @staticmethod
     def craftHostRoot() -> Path:
-        if not CraftCore.compiler.isCrossCompiling:
+        if not CraftCore.compiler.isCrossCompiling or CraftCore.compiler.platform.isAndroid:
             return CraftCore.standardDirs.craftRoot()
         if ("Paths", "HostRoot") not in CraftCore.settings:
             hint = ", or install Rosetta with: softwareupdate --install-rosetta" if CraftCore.compiler.hostPlatform.isMacOS else ""
