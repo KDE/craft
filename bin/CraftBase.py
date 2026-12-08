@@ -57,7 +57,7 @@ class CraftBase(object):
         CraftCore.log.debug("CraftBase.__init__ called")
 
         # ugly workaround we need to replace the constructor
-        self.package = package
+        self.package: CraftPackageObject = package
         self.subinfo: info.infoclass = self.package._Module.subinfo(self)
 
         self.buildSystemType = None

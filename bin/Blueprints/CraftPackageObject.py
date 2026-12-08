@@ -292,6 +292,14 @@ class CraftPackageObject(object):
             CraftPackageObject.__rootDirectories = list(rootDirs)
         return CraftPackageObject.__rootDirectories
 
+    @property
+    def blueprintRoot(self) -> Path | None:
+        if not (self.source or self.filePath):
+            return None
+        path = Path(self.source or self.filePath).resolve()
+        roots = [root for root in CraftPackageObject.rootDirectories() if path.is_relative_to(root)]
+        return max(roots, key=lambda root: len(root.parts), default=None)
+
     @staticmethod
     def __regiserNodes(package):
         # danger, we detach here

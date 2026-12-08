@@ -9,7 +9,7 @@ import os
 # the definition
 from enum import Enum, unique
 from pathlib import Path
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 import VersionInfo
 from Blueprints.CraftPackageObject import BlueprintException, CraftPackageObject
@@ -18,6 +18,9 @@ from CraftCore import CraftCore
 from CraftDebug import deprecated
 from options import Options
 from Utils import CraftHash, CraftManifest
+
+if TYPE_CHECKING:
+    from CraftBase import CraftBase
 
 
 @unique
@@ -29,9 +32,9 @@ class DependencyRequirementType(Enum):
 class infoclass(object):
     """this module contains the information class"""
 
-    def __init__(self, parent):
+    def __init__(self, parent: "CraftBase"):
         # package options
-        self.parent = parent
+        self.parent: "CraftBase" = parent
         self.options = Options(parent.package)
         self.versionInfo = VersionInfo.VersionInfo(subinfo=self)
         # whethe we can add this blueprint to a shelve
