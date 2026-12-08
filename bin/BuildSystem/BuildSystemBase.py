@@ -202,7 +202,7 @@ class BuildSystemBase(CraftBase):
         if oldPaths and not isinstance(oldPaths, list):
             oldPaths = [oldPaths]
         elif not oldPaths:
-            oldPaths = [self.subinfo.buildPrefix]
+            oldPaths = [Path(self.subinfo.buildPrefix)]
 
         oldPaths = [Path(x).as_posix() for x in oldPaths]
         newValue = Path(newPath).as_posix().encode()
