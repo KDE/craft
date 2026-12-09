@@ -596,11 +596,9 @@ class SetupHelper(object):
                 envToDump[key] = val
 
             if format == "null":
-                end = "\0"
+                CraftCore.log.info("".join(f"{key}={val}\0" for key, val in envToDump.items()))
             else:
-                end = "\n"
-
-            CraftCore.log.info(end.join((f"{key}={val}" for key, val in envToDump.items())))
+                CraftCore.log.info("\n".join(f"{key}={val}" for key, val in envToDump.items()))
 
             return
 
