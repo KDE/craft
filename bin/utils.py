@@ -47,7 +47,7 @@ import Notifier.NotificationLoader
 from CraftCore import CraftCore
 from CraftDebug import deprecated
 from CraftOS.osutils import OsUtils
-from Utils import SevenZip
+from Utils import CloneFile, SevenZip
 from Utils.Arguments import Arguments
 from Utils.Dos2UnixFile import Dos2UnixFile
 from Utils.StageLogger import StageLogger
@@ -461,13 +461,16 @@ def copyFile(
             CraftCore.log.error(f"Can't copy a file into itself {src}=={dest}")
             return False
         OsUtils.rm(dest, True)
-    # don't link to links, hardlinks can't cross file systems (e.g. docker bind mounts)
-    if linkOnly and not os.path.islink(src) and src.stat().st_dev == dest.parent.stat().st_dev:
-        try:
-            os.link(src, dest)
+    # don't link to links, hardlinks and clones can't cross file systems (e.g. docker bind mounts)
+    if not os.path.islink(src) and src.stat().st_dev == dest.parent.stat().st_dev:
+        if CraftCore.settings.getboolean("General", "UseClones", True) and CloneFile.clone(src, dest):
             return True
-        except:
-            CraftCore.log.warning(f"Failed to create hardlink {dest} for {src}")
+        if linkOnly:
+            try:
+                os.link(src, dest)
+                return True
+            except:
+                CraftCore.log.warning(f"Failed to create hardlink {dest} for {src}")
     try:
         shutil.copy2(src, dest, follow_symlinks=False)
     except PermissionError as e:

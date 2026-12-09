@@ -49,6 +49,10 @@ KF6HostToolingCMakePath = /opt/nativetooling6/lib/x86_64-linux-gnu/cmake/
 ## Speed up the merging of packages by using hard links
 UseHardlinks = True
 
+## Copy files as copy-on-write clones where the file system supports it (ReFS on Windows 11 24H2+, APFS, btrfs, XFS)
+## Clones are as fast as hard links but independent files, they are preferred over hard links
+#UseClones = True
+
 ## Use ANSI colors for the logs and enable tools to use ANSI colors
 AllowAnsiColor = 1
 
