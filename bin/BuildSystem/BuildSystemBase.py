@@ -407,13 +407,9 @@ class BuildSystemBase(CraftBase):
     def internalPostInstall(self):
         if not super().internalPostInstall():
             return False
+        installedFiles = list(utils.filterDirectoryContent(self.installDir(), allowBadSymlinks=True))
         # fix absolute symlinks
-        for sym in utils.filterDirectoryContent(
-            self.installDir(),
-            lambda x, root: x.is_symlink(),
-            lambda x, root: True,
-            allowBadSymlinks=True,
-        ):
+        for sym in filter(os.path.islink, installedFiles):
             target = Path(os.readlink(sym))
             if target.is_absolute():
                 sym = Path(sym)
@@ -421,6 +417,8 @@ class BuildSystemBase(CraftBase):
                 sym.unlink()
                 # we can't use relative_to here
                 sym.symlink_to(os.path.relpath(target, sym.parent))
+        resolvedInstallDir = self.installDir().resolve()
+        installedFiles = [f for f in installedFiles if not os.path.islink(f) or resolvedInstallDir in Path(f).resolve().parents]
 
         # a post install routine to fix the prefix (make things relocatable)
         newPrefix = CraftCore.standardDirs.craftRoot().as_posix()
@@ -430,24 +428,14 @@ class BuildSystemBase(CraftBase):
 
         def isPipScript(x):
             # handle special launcher exe that has a python script appended
-            return CraftCore.compiler.platform.isWindows and (self.installDir() / "bin/Scripts") in Path(x).parents and utils.isBinary(x.path)
+            return CraftCore.compiler.platform.isWindows and (self.installDir() / "bin/Scripts") in Path(x).parents and utils.isBinary(x)
 
-        files = utils.filterDirectoryContent(
-            self.installDir(),
-            whitelist=lambda x, root: Path(x).suffix.lower() in BuildSystemBase.PatchableFile or utils.isScript(x) or isPipScript(x),
-            blacklist=lambda x, root: True,
-        )
+        files = [f for f in installedFiles if Path(f).suffix.lower() in BuildSystemBase.PatchableFile or utils.isScript(f) or isPipScript(f)]
 
         if not self.patchInstallPrefix(files, oldPrefixes, newPrefix):
             return False
 
-        binaryFiles = list(
-            utils.filterDirectoryContent(
-                self.installDir(),
-                lambda x, root: utils.isBinary(x.path),
-                lambda x, root: True,
-            )
-        )
+        binaryFiles = [f for f in installedFiles if utils.isBinary(f)]
         if self.installDir().is_dir():
             if CraftCore.compiler.platform.isMacOS:
                 if not self.__patchRpathMac(binaryFiles, newPrefix):
