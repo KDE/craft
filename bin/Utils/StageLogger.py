@@ -5,6 +5,7 @@
 import io
 import sys
 import tempfile
+import threading
 from contextlib import nullcontext
 
 from CraftCore import CraftCore
@@ -12,6 +13,7 @@ from CraftCore import CraftCore
 
 class StageLogger(object):
     ActiveLogs = []  # type: list[StageLogger]
+    _writeLock = threading.Lock()
 
     def __init__(self, name: str, buffered: bool = False, outputOnFailure: bool = False):
         self.__logFile: io.TextIOBase = None
@@ -94,7 +96,8 @@ class StageLogger(object):
     @staticmethod
     def log(s: str):
         if StageLogger.ActiveLogs:
-            StageLogger.ActiveLogs[-1].write(s)
+            with StageLogger._writeLock:
+                StageLogger.ActiveLogs[-1].write(s)
 
     @staticmethod
     def logLine(s: str):
