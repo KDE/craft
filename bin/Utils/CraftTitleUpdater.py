@@ -4,8 +4,10 @@ import time
 import shells
 from CraftCore import CraftCore
 from Package.VirtualPackageBase import VirtualPackageBase
+from Utils import GetFiles
 
 try:
+    from rich.console import Group
     from rich.markup import escape
     from rich.text import Text
 except ImportError:
@@ -38,7 +40,8 @@ class CraftTitleUpdater(object):
             parts.append(self.packageStatus())
         text = Text.from_markup(" · ".join(filter(None, parts)))
         text.truncate(self.console.width - CraftTitleUpdater.SPINNER_WIDTH, overflow="ellipsis")
-        return text
+        downloads = GetFiles.backgroundProgress()
+        return Group(text, downloads) if downloads else text
 
     def updateTitle(self):
         shells.setConsoleTitle(str(self))

@@ -34,7 +34,7 @@ import sys
 import threading
 import urllib.parse
 import urllib.request
-from contextlib import contextmanager, nullcontext
+from contextlib import contextmanager
 from pathlib import Path
 
 import utils
@@ -54,6 +54,7 @@ except ImportError:
     Progress = None
 
 _threadState = threading.local()
+_backgroundProgress = None
 
 
 @contextmanager
@@ -63,6 +64,14 @@ def quietDownloads():
         yield
     finally:
         del _threadState.quiet
+
+
+def _isBackground() -> bool:
+    return getattr(_threadState, "quiet", False)
+
+
+def backgroundProgress():
+    return _backgroundProgress
 
 
 def _downloadProgress(console):
@@ -77,6 +86,35 @@ def _downloadProgress(console):
     )
 
 
+@contextmanager
+def _downloadTask(console, name: str):
+    global _backgroundProgress
+    if not _isBackground():
+        with _downloadProgress(console) as progress:
+            yield progress, progress.add_task(name, total=None)
+        return
+    if not _backgroundProgress:
+        _backgroundProgress = _downloadProgress(console)
+    progress = _backgroundProgress
+    task = progress.add_task(name, total=None)
+    try:
+        yield progress, task
+    finally:
+        progress.remove_task(task)
+
+
+@contextmanager
+def _urllibProgress(console, name: str):
+    if console:
+        with _downloadTask(console, name) as result:
+            yield result
+    elif _isBackground():
+        yield None, None
+    else:
+        with utils.ProgressBar() as progress:
+            yield progress, None
+
+
 def _contentLength(url) -> int | None:
     cert = CraftCore.standardDirs.etcDir() / "cacert.pem"
     context = ssl.create_default_context(cafile=cert if cert.exists() else None)
@@ -89,6 +127,7 @@ def _contentLength(url) -> int | None:
 
 
 def _systemWithProgress(command, url, absFilename: Path) -> bool:
+    (CraftCore.log.debug if _isBackground() else CraftCore.log.info)(f"{Path(command[0]).stem} {url}")
     console = utils.richConsole()
     if not console:
         return utils.system(command, displayProgress=True, logCommand=False, stderr=subprocess.STDOUT)
@@ -102,8 +141,7 @@ def _systemWithProgress(command, url, absFilename: Path) -> bool:
     output = []
     reader = threading.Thread(target=lambda: output.append(proc.stdout.read()), daemon=True)
     reader.start()
-    with _downloadProgress(console) as progress:
-        task = progress.add_task(absFilename.name, total=None)
+    with _downloadTask(console, absFilename.name) as (progress, task):
         threading.Thread(target=lambda: progress.update(task, total=_contentLength(url)), daemon=True).start()
         while reader.is_alive():
             reader.join(0.2)
@@ -120,9 +158,8 @@ def _systemWithProgress(command, url, absFilename: Path) -> bool:
 
 def getFile(url, destdir, filename="", quiet=None) -> bool:
     """download file from 'url' into 'destdir'"""
-    background = getattr(_threadState, "quiet", False)
     if quiet is None:
-        quiet = CraftCore.settings.ciMode or background
+        quiet = CraftCore.settings.ciMode or (_isBackground() and not utils.richConsole())
     CraftCore.log.debug("getFile called. url: %s" % url)
     if url == "":
         CraftCore.log.error("fetch: no url given")
@@ -169,9 +206,8 @@ def getFile(url, destdir, filename="", quiet=None) -> bool:
         return True
 
     CraftCore.log.info(f"Downloading: {url} to {absFilename}")
-    console = None if background else utils.richConsole()
-    with nullcontext() if background else _downloadProgress(console) if console else utils.ProgressBar() as progress:
-        task = progress.add_task(absFilename.name, total=None) if console else None
+    console = utils.richConsole()
+    with _urllibProgress(console, absFilename.name) as (progress, task):
 
         def dlProgress(count, blockSize, totalSize):
             if console:
@@ -186,7 +222,7 @@ def getFile(url, destdir, filename="", quiet=None) -> bool:
             urllib.request.urlretrieve(
                 url,
                 filename=absFilename,
-                reporthook=dlProgress if not background and CraftCore.debug.verbose() >= 0 else None,
+                reporthook=dlProgress if progress and CraftCore.debug.verbose() >= 0 else None,
             )
         except Exception as e:
             CraftCore.log.warning(e)
@@ -232,7 +268,6 @@ def curlFile(url, destdir, filename, quiet):
                 return True
         elif CraftCore.cache.checkCommandOutputFor(curl, "--progress-bar", helpCommand="--help all"):
             command += ["--progress-bar"]
-        CraftCore.log.info(f"curl {url}")
         return _systemWithProgress(command, url, Path(destdir) / filename)
     command += ["-v"]
     return utils.system(command)
@@ -271,7 +306,6 @@ def wgetFile(url, destdir, filename, quiet):
                 return True
         elif CraftCore.cache.checkCommandOutputFor(wget, "--show-progress"):
             command += ["-q", "--show-progress"]
-            CraftCore.log.info(f"wget {url}")
             return _systemWithProgress(command, url, Path(destdir) / filename)
     return utils.system(command)
 
@@ -308,7 +342,6 @@ def wget2File(wgetCommand, url, destdir, filename, quiet):
                 return True
         else:
             command += ["-q", "--progress=bar", "--force-progress"]
-            CraftCore.log.info(f"wget2 {url}")
             return _systemWithProgress(command, url, Path(destdir) / filename)
     return utils.system(command)
 
