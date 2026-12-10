@@ -262,16 +262,14 @@ class BuildSystemBase(CraftBase):
                     return False
             if CraftCore.compiler.compiler.isMSVC:
                 # static libs might also have pdbs
-                def staticLibsFilter(p: Path):
-                    if p.suffix == ".lib":
-                        with io.StringIO() as log:
-                            utils.system(["lib", "-list", "-nologo", p], stdout=log, logCommand=False)
-                            if ".dll" in log.getvalue():
-                                return False
-                            return True
-                    return False
+                def isStaticLib(p: str):
+                    with io.StringIO() as log:
+                        utils.system(["lib", "-list", "-nologo", p], stdout=log, logCommand=False)
+                        return ".dll" not in log.getvalue()
 
-                staticLibs = list(utils.filterDirectoryContent(self.installDir(), lambda x, root: staticLibsFilter(Path(x.path)), lambda x, root: True))
+                libs = list(utils.filterDirectoryContent(self.installDir(), lambda x, root: Path(x.path).suffix == ".lib", lambda x, root: True))
+                with ThreadPoolExecutor() as executor:
+                    staticLibs = [lib for lib, isStatic in zip(libs, executor.map(isStaticLib, libs)) if isStatic]
                 for f in binaryFiles + staticLibs:
                     pdb = utils.getPDBForBinary(f)
                     if not pdb:
