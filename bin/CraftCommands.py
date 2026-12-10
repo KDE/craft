@@ -30,6 +30,7 @@ import subprocess
 import sys
 import tempfile
 from collections import OrderedDict, namedtuple
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Optional
 
@@ -40,7 +41,7 @@ from Blueprints.CraftPackageObject import BlueprintNotFoundException, CraftPacka
 from CraftCore import CraftCore
 from CraftOS.osutils import OsUtils
 from options import UserOptions
-from Utils import CraftTimer
+from Utils import CraftTimer, GetFiles
 from Utils.CraftTitleUpdater import CraftTitleUpdater
 from Utils.StageLogger import StageLogger
 
@@ -141,6 +142,23 @@ def handlePackage(package, buildAction, directTargets):
                     status = "failed"
                     return False
         return True
+
+
+def _effectiveAction(package, action: str) -> str:
+    if action == "install-deps":
+        return "all"
+    if action == "update" and not package.isLatestVersionInstalled:
+        return "all"
+    return action
+
+
+def _prefetch(package, action: str):
+    try:
+        with StageLogger.separateThreadLogs(), GetFiles.quietDownloads(), StageLogger(f"{package.path}/prefetch"):
+            CraftCore.log.debug(f"Prefetching {package}")
+            package.instance.prefetch(sources=action == "all")
+    except Exception as e:
+        CraftCore.log.debug(f"Prefetching {package} failed: {e}", exc_info=True)
 
 
 def resolvePackage(packageNames: list[str], version: Optional[str] = None) -> list[CraftPackageObject]:
@@ -512,26 +530,33 @@ def run(package: list[CraftPackageObject], action: str, args) -> bool:
                 packages.remove(x)
 
         CraftTitleUpdater.usePackageProgressTitle(packages)
-        while packages:
-            info = packages[0]
-            # in case we only want to see which packages are still to be build, simply return the package name
-            if args.probe:
-                CraftCore.log.warning(f"pretending {info}: {info.version}")
-            else:
-                if CraftCore.settings.ciMode:
-                    CraftCore.debug.debug_line()
-                    CraftCore.log.info(f"Status: {datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%S UTC')} {CraftTitleUpdater.instance}")
+        with ThreadPoolExecutor(max_workers=1) as prefetcher:
+            pendingPrefetch = None
+            while packages:
+                info = packages[0]
+                # in case we only want to see which packages are still to be build, simply return the package name
+                if args.probe:
+                    CraftCore.log.warning(f"pretending {info}: {info.version}")
                 else:
-                    CraftTitleUpdater.instance.updateTitle()
-                if action in ["install-deps"]:
-                    action = "all"
-                elif action == "update" and not info.isLatestVersionInstalled:
-                    action = "all"
+                    if CraftCore.settings.ciMode:
+                        CraftCore.debug.debug_line()
+                        CraftCore.log.info(f"Status: {datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%S UTC')} {CraftTitleUpdater.instance}")
+                    else:
+                        CraftTitleUpdater.instance.updateTitle()
+                    action = _effectiveAction(info, action)
 
-                if not handlePackage(info, action, directTargets=directTargets):
-                    CraftCore.log.error(f"fatal error: package {info} {action} failed")
-                    return False
-            packages.pop(0)
+                    if pendingPrefetch:
+                        if not pendingPrefetch.done():
+                            CraftCore.log.info(f"Waiting for the download of {info}")
+                        pendingPrefetch.result()
+                        pendingPrefetch = None
+                    if len(packages) > 1 and action in {"all", "update"}:
+                        pendingPrefetch = prefetcher.submit(_prefetch, packages[1], _effectiveAction(packages[1], action))
+
+                    if not handlePackage(info, action, directTargets=directTargets):
+                        CraftCore.log.error(f"fatal error: package {info} {action} failed")
+                        return False
+                packages.pop(0)
     else:
         for info in directTargets:
             if not handlePackage(info, action, directTargets=directTargets):

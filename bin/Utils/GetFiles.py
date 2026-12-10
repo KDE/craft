@@ -34,6 +34,7 @@ import sys
 import threading
 import urllib.parse
 import urllib.request
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
 import utils
@@ -51,6 +52,17 @@ try:
     )
 except ImportError:
     Progress = None
+
+_threadState = threading.local()
+
+
+@contextmanager
+def quietDownloads():
+    _threadState.quiet = True
+    try:
+        yield
+    finally:
+        del _threadState.quiet
 
 
 def _downloadProgress(console):
@@ -108,8 +120,9 @@ def _systemWithProgress(command, url, absFilename: Path) -> bool:
 
 def getFile(url, destdir, filename="", quiet=None) -> bool:
     """download file from 'url' into 'destdir'"""
+    background = getattr(_threadState, "quiet", False)
     if quiet is None:
-        quiet = CraftCore.settings.ciMode
+        quiet = CraftCore.settings.ciMode or background
     CraftCore.log.debug("getFile called. url: %s" % url)
     if url == "":
         CraftCore.log.error("fetch: no url given")
@@ -156,8 +169,8 @@ def getFile(url, destdir, filename="", quiet=None) -> bool:
         return True
 
     CraftCore.log.info(f"Downloading: {url} to {absFilename}")
-    console = utils.richConsole()
-    with _downloadProgress(console) if console else utils.ProgressBar() as progress:
+    console = None if background else utils.richConsole()
+    with nullcontext() if background else _downloadProgress(console) if console else utils.ProgressBar() as progress:
         task = progress.add_task(absFilename.name, total=None) if console else None
 
         def dlProgress(count, blockSize, totalSize):
@@ -173,7 +186,7 @@ def getFile(url, destdir, filename="", quiet=None) -> bool:
             urllib.request.urlretrieve(
                 url,
                 filename=absFilename,
-                reporthook=dlProgress if CraftCore.debug.verbose() >= 0 else None,
+                reporthook=dlProgress if not background and CraftCore.debug.verbose() >= 0 else None,
             )
         except Exception as e:
             CraftCore.log.warning(e)

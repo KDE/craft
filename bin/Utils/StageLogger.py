@@ -6,7 +6,7 @@ import io
 import sys
 import tempfile
 import threading
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 
 from CraftCore import CraftCore
 
@@ -14,6 +14,7 @@ from CraftCore import CraftCore
 class StageLogger(object):
     ActiveLogs = []  # type: list[StageLogger]
     _writeLock = threading.Lock()
+    _threadLogs = threading.local()
 
     def __init__(self, name: str, buffered: bool = False, outputOnFailure: bool = False):
         self.__logFile: io.TextIOBase = None
@@ -64,23 +65,38 @@ class StageLogger(object):
             assert self.__logFile.tell() == pos
             self.__logFile.seek(pos)
 
+    @staticmethod
+    def activeLogs() -> list["StageLogger"]:
+        return getattr(StageLogger._threadLogs, "logs", StageLogger.ActiveLogs)
+
+    @staticmethod
+    @contextmanager
+    def separateThreadLogs():
+        StageLogger._threadLogs.logs = []
+        try:
+            yield
+        finally:
+            del StageLogger._threadLogs.logs
+
     def __enter__(self):
-        if StageLogger.ActiveLogs:
-            activeLog = StageLogger.ActiveLogs[-1]
+        activeLogs = StageLogger.activeLogs()
+        if activeLogs:
+            activeLog = activeLogs[-1]
             # TODO
             # close non active log, this allow packaging the log on Windows
             if activeLog.__logFile and not activeLog.buffered:
                 activeLog.__logFile.close()
                 activeLog.__logFile = None
-        StageLogger.ActiveLogs.append(self)
+        activeLogs.append(self)
         return self
 
     def __exit__(self, exc_type, exc_value, trback):
-        StageLogger.ActiveLogs.remove(self)
+        activeLogs = StageLogger.activeLogs()
+        activeLogs.remove(self)
         if self.__logFile:
-            if StageLogger.ActiveLogs:
+            if activeLogs:
                 # append to parent log
-                activeLog = StageLogger.ActiveLogs[-1]
+                activeLog = activeLogs[-1]
                 if not activeLog.buffered:
                     activeLog.__open("at+")
                 line = "*" * CraftCore.debug.lineWidth
@@ -95,9 +111,10 @@ class StageLogger(object):
 
     @staticmethod
     def log(s: str):
-        if StageLogger.ActiveLogs:
+        activeLogs = StageLogger.activeLogs()
+        if activeLogs:
             with StageLogger._writeLock:
-                StageLogger.ActiveLogs[-1].write(s)
+                activeLogs[-1].write(s)
 
     @staticmethod
     def logLine(s: str):
@@ -110,6 +127,7 @@ class StageLogger(object):
 
     @staticmethod
     def isOutputOnFailure():
-        if StageLogger.ActiveLogs and StageLogger.ActiveLogs[-1].outputOnFailure:
+        activeLogs = StageLogger.activeLogs()
+        if activeLogs and activeLogs[-1].outputOnFailure:
             return True
         return CraftCore.settings.getboolean("ContinuousIntegration", "OutputOnFailure", False)

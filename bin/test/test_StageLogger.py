@@ -3,6 +3,7 @@
 # SPDX-FileCopyrightText: 2026 Linus Jahn <lnj@kaidan.im>
 import contextlib
 import io
+import threading
 import unittest
 
 import CraftTestBase
@@ -34,6 +35,25 @@ class StageLoggerTest(CraftTestBase.CraftTestBase):
     def test_dumpLimitCanBeDisabled(self):
         outputLines = self.dumpBytes(100, 0)
         self.assertEqual(outputLines, [f"line {i:03}" for i in range(100)])
+
+    def test_separateThreadLogs(self):
+        def worker():
+            with StageLogger.separateThreadLogs():
+                self.assertEqual(StageLogger.activeLogs(), [])
+                with StageLogger("test/thread") as threadLog:
+                    StageLogger.log("thread\n")
+                    self.assertEqual(StageLogger.activeLogs(), [threadLog])
+            self.assertIs(StageLogger.activeLogs(), StageLogger.ActiveLogs)
+
+        with StageLogger("test/main") as mainLog:
+            StageLogger.log("main\n")
+            thread = threading.Thread(target=worker)
+            thread.start()
+            thread.join()
+            self.assertEqual(StageLogger.activeLogs(), [mainLog])
+        logDir = CraftCore.standardDirs.logDir() / "test"
+        self.assertEqual((logDir / "main.log").read_text(), "main\n")
+        self.assertEqual((logDir / "thread.log").read_text(), "thread\n")
 
 
 if __name__ == "__main__":

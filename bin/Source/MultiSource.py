@@ -48,6 +48,11 @@ class MultiSource(SourceBase):
         CraftCore.debug.trace("MultiSource fetch")
         return self._sourceClass.fetch(self)
 
+    def prefetchSources(self) -> bool:
+        if type(self).fetch is not MultiSource.fetch or self._sourceClass is not ArchiveSource:
+            return False
+        return ArchiveSource.fetch(self)
+
     def checkDigest(self, downloadRetries=3):
         CraftCore.debug.trace("MultiSource checkDigest")
         return self._sourceClass.checkDigest(self, downloadRetries)

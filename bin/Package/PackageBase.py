@@ -145,53 +145,74 @@ class PackageBase(CraftBase):
             return False
         return next(self._cachedBuilds(), None) is not None
 
+    def _cacheDownloadFolder(self, url) -> Path:
+        if url != self.cacheLocation():
+            return self.cacheLocation(os.path.join(CraftCore.standardDirs.downloadDir(), "cache"))
+        return self.cacheLocation()
+
+    @staticmethod
+    def _cacheFileTypes(latest) -> list[FileType]:
+        fileTypes = [FileType.Binary]
+        if CraftCore.settings.getboolean("Packager", "DownloadDebugSymbolsCache", False):
+            fileTypes += [FileType.Debug]
+        return [type for type in fileTypes if type in latest.files]
+
+    @staticmethod
+    def _downloadCacheFile(url, fileObject, localArchiveAbsPath: Path) -> bool:
+        if not utils.createDir(localArchiveAbsPath.parent):
+            return False
+        fileName = fileObject.fileName
+        if CraftCore.compiler.platform.isWindows:
+            fileName = fileName.replace("\\", "/")
+        fUrl = f"{url}/{fileName}"
+        for _ in range(3):
+            if GetFiles.getFile(fUrl, localArchiveAbsPath.parent, localArchiveAbsPath.name):
+                return True
+        return False
+
+    def prefetchBinary(self) -> bool:
+        if self.subinfo.options.package.disableBinaryCache:
+            return False
+        for url, latest in self._cachedBuilds():
+            downloadFolder = self._cacheDownloadFolder(url)
+            fileTypes = self._cacheFileTypes(latest)
+            if url == self.cacheLocation():
+                if any((downloadFolder / latest.files[type].fileName).is_file() for type in fileTypes):
+                    return True
+                continue
+            for type in fileTypes:
+                fileObject = latest.files[type]
+                localArchiveAbsPath = downloadFolder / fileObject.fileName
+                if not localArchiveAbsPath.exists() and not self._downloadCacheFile(url, fileObject, localArchiveAbsPath):
+                    return False
+            return True
+        return False
+
+    def prefetch(self, sources: bool) -> bool:
+        if CraftCore.settings.getboolean("Packager", "UseCache", False) and self.prefetchBinary():
+            return True
+        return sources and self.prefetchSources()
+
     def fetchBinary(self, downloadRetriesLeft=3) -> bool:
         if self.subinfo.options.package.disableBinaryCache:
             return False
         for url, latest in self._cachedBuilds():
             # if we are creating the cache, a rebuild on a failed fetch would be suboptimal
             createingCache = CraftCore.settings.getboolean("Packager", "CreateCache", False)
-
-            if url != self.cacheLocation():
-                downloadFolder = self.cacheLocation(os.path.join(CraftCore.standardDirs.downloadDir(), "cache"))
-            else:
-                downloadFolder = self.cacheLocation()
+            downloadFolder = self._cacheDownloadFolder(url)
 
             files: dict[FileType, tuple[str, str]] = {}
-            fileTypes = [FileType.Binary]
-            if CraftCore.settings.getboolean("Packager", "DownloadDebugSymbolsCache", False):
-                fileTypes += [FileType.Debug]
-            for type in fileTypes:
-                if type not in latest.files:
-                    continue
+            for type in self._cacheFileTypes(latest):
                 fileObject = latest.files[type]
                 localArchiveAbsPath = downloadFolder / fileObject.fileName
 
                 if url != self.cacheLocation():
-                    if not localArchiveAbsPath.exists():
-                        if not utils.createDir(localArchiveAbsPath.parent):
-                            return False
-                        fileName = fileObject.fileName
-                        if CraftCore.compiler.platform.isWindows:
-                            fileName = fileName.replace("\\", "/")
-                        fUrl = f"{url}/{fileName}"
-                        # try it up to 3 times
-                        retries = 3
-                        while True:
-                            if GetFiles.getFile(
-                                fUrl,
-                                localArchiveAbsPath.parent,
-                                localArchiveAbsPath.name,
-                            ):
-                                break
-                            msg = f"Failed to fetch {fUrl}"
-                            retries -= 1
-                            if not retries:
-                                if createingCache:
-                                    raise BlueprintException(msg, self.package)
-                                else:
-                                    CraftCore.log.warning(msg)
-                                return False
+                    if not localArchiveAbsPath.exists() and not self._downloadCacheFile(url, fileObject, localArchiveAbsPath):
+                        msg = f"Failed to fetch {url}/{fileObject.fileName}"
+                        if createingCache:
+                            raise BlueprintException(msg, self.package)
+                        CraftCore.log.warning(msg)
+                        return False
                 elif not localArchiveAbsPath.is_file():
                     continue
                 # file exist locally was downloaded or already existed

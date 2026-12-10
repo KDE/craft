@@ -5,6 +5,7 @@ import pickle
 import re
 import subprocess
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -19,6 +20,9 @@ from Utils import GetFiles
 
 if TYPE_CHECKING:
     from Blueprints.CraftPackageObject import CraftPackageObject
+
+
+_jsonCacheLock = threading.Lock()
 
 
 class CraftCache(object):
@@ -206,12 +210,12 @@ class CraftCache(object):
 
     def cacheJsonFromUrl(self, url, timeout=10) -> object:
         CraftCore.log.debug(f"Fetch Json: {url}")
-        if url not in self._jsonCache:
-            if os.path.isfile(url):
-                with open(url, "rt", encoding="UTF-8") as jsonFile:
-                    # don't cache local manifest
-                    return json.loads(jsonFile.read())
-            else:
+        if os.path.isfile(url):
+            with open(url, "rt", encoding="UTF-8") as jsonFile:
+                # don't cache local manifest
+                return json.loads(jsonFile.read())
+        with _jsonCacheLock:
+            if url not in self._jsonCache:
                 with tempfile.TemporaryDirectory() as tmp:
                     if not GetFiles.getFile(url, tmp, "manifest.json", quiet=True):
                         # TODO: provide the error code and only cache 404...
@@ -221,7 +225,7 @@ class CraftCache(object):
                         data = jsonFile.read()
                         self._jsonCache[url] = json.loads(data)
                         CraftCore.log.debug(f"cacheJsonFromUrl: {url}\n{data}")
-        return self._jsonCache.get(url, {})
+            return self._jsonCache.get(url, {})
 
     def getNightlyVersionsFromUrl(self, url, pattern, timeout=10) -> list[str]:
         """
