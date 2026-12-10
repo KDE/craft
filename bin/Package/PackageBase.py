@@ -4,6 +4,7 @@
 import dataclasses
 import json
 import os
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import utils
@@ -235,14 +236,13 @@ class PackageBase(CraftBase):
     @staticmethod
     def getFileListFromDirectory(imagedir, filePaths):
         """create a file list containing hashes"""
-        ret = []
-
         algorithm = CraftHash.HashAlgorithm.SHA256
-        for filePath in filePaths:
-            relativeFilePath = os.path.relpath(filePath, imagedir)
-            digest = algorithm.stringPrefix() + CraftHash.digestFile(filePath, algorithm)
-            ret.append((relativeFilePath, digest))
-        return ret
+
+        def hashEntry(filePath):
+            return os.path.relpath(filePath, imagedir), algorithm.stringPrefix() + CraftHash.digestFile(filePath, algorithm)
+
+        with ThreadPoolExecutor() as executor:
+            return list(executor.map(hashEntry, filePaths))
 
     @staticmethod
     def unmergeFileList(rootdir, fileList):
