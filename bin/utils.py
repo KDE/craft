@@ -1271,7 +1271,7 @@ def symFileName(fileName: Path) -> Path:
         return Path(f"{fileName}{CraftCore.compiler.symbolsSuffix}")
 
 
-def strip(fileName: Path, destFileName: Optional[Path] = None) -> Path:
+def strip(fileName: Path, destFileName: Optional[Path] = None, sign: bool = True) -> Path:
     """strip debugging informations from shared libraries and executables"""
     """ Returns the path to the sym file on success, None on error"""
     if CraftCore.compiler.compiler.isMSVC or not CraftCore.compiler.compiler.isGCCLike:
@@ -1284,7 +1284,9 @@ def strip(fileName: Path, destFileName: Optional[Path] = None) -> Path:
         return destFileName
 
     if CraftCore.compiler.platform.isApple:
-        if not (system(["/usr/bin/dsymutil", fileName, "-o", destFileName]) and system(["strip", "-x", "-S", fileName]) and localSignMac([fileName])):
+        if not (
+            system(["/usr/bin/dsymutil", fileName, "-o", destFileName]) and system(["strip", "-x", "-S", fileName]) and (not sign or localSignMac([fileName]))
+        ):
             return None
     else:
         if CraftCore.compiler.platform.isAndroid:

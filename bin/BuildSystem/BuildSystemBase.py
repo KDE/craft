@@ -28,6 +28,7 @@ import io
 import os
 import re
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Optional
 
@@ -286,19 +287,35 @@ class BuildSystemBase(CraftBase):
                             return False
             else:
                 if not self.subinfo.options.package.disableStriping:
+                    groups = {}
                     for f in binaryFiles:
                         f = Path(f)
-                        symFile = utils.symFileName(f)
-                        symFileDest = self.symbolsImageDir() / symFile.relative_to(self.imageDir())
+                        symFileDest = self.symbolsImageDir() / utils.symFileName(f).relative_to(self.imageDir())
                         if symFileDest.exists():
                             continue
-
                         if not symFileDest.parent.exists() and not utils.createDir(symFileDest.parent):
                             return False
-                        if not utils.strip(f, symFileDest):
-                            if CraftCore.compiler.platform.isAndroid:
-                                CraftCore.log.warning(f"Failed to strip {f}. Is {f} a host tool?")
-                                continue
+                        dsymBundle = next((p for p in symFileDest.parents if p.suffix == ".dSYM"), symFileDest)
+                        groups.setdefault(dsymBundle, []).append((f, symFileDest))
+
+                    def stripGroup(files):
+                        stripped = []
+                        for f, symFileDest in files:
+                            if not utils.strip(f, symFileDest, sign=False):
+                                if CraftCore.compiler.platform.isAndroid:
+                                    CraftCore.log.warning(f"Failed to strip {f}. Is {f} a host tool?")
+                                    continue
+                                return None
+                            stripped.append(f)
+                        return stripped
+
+                    with ThreadPoolExecutor() as executor:
+                        results = list(executor.map(stripGroup, groups.values()))
+                    if None in results:
+                        return False
+                    if CraftCore.compiler.platform.isApple:
+                        stripped = [f for group in results for f in group]
+                        if stripped and not utils.localSignMac(stripped):
                             return False
             return True
 
