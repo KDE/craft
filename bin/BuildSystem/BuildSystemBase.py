@@ -285,7 +285,7 @@ class BuildSystemBase(CraftBase):
                             return False
             else:
                 if not self.subinfo.options.package.disableStriping:
-                    groups = {}
+                    toStrip = []
                     for f in binaryFiles:
                         f = Path(f)
                         symFileDest = self.symbolsImageDir() / utils.symFileName(f).relative_to(self.imageDir())
@@ -294,11 +294,12 @@ class BuildSystemBase(CraftBase):
                         if not symFileDest.parent.exists() and not utils.createDir(symFileDest.parent):
                             return False
                         dsymBundle = next((p for p in symFileDest.parents if p.suffix == ".dSYM"), symFileDest)
-                        groups.setdefault(dsymBundle, []).append((f, symFileDest))
+                        toStrip.append((f, symFileDest, dsymBundle))
+                    groups = utils.groupByKeys(toStrip, lambda x: [x[2], utils.fileIdentity(x[0])])
 
                     def stripGroup(files):
                         stripped = []
-                        for f, symFileDest in files:
+                        for f, symFileDest, _ in files:
                             if not utils.strip(f, symFileDest, sign=False):
                                 if CraftCore.compiler.platform.isAndroid:
                                     CraftCore.log.warning(f"Failed to strip {f}. Is {f} a host tool?")
@@ -308,7 +309,7 @@ class BuildSystemBase(CraftBase):
                         return stripped
 
                     with ThreadPoolExecutor() as executor:
-                        results = list(executor.map(stripGroup, groups.values()))
+                        results = list(executor.map(stripGroup, groups))
                     if None in results:
                         return False
                     if CraftCore.compiler.platform.isApple:
@@ -372,8 +373,7 @@ class BuildSystemBase(CraftBase):
             return utils.system(["install_name_tool"] + changes + [f], logCommand=False)
 
         with StageLogger("Fix rpath", buffered=True, outputOnFailure=True):
-            with ThreadPoolExecutor() as executor:
-                return all(list(executor.map(patchRpath, binaryFiles)))
+            return utils.runPerHardLinkGroup(patchRpath, binaryFiles)
 
     def __patchRpathLinux(self, binaryFiles, newPrefix):
         patchElf = CraftCore.standardDirs.craftRoot() / "dev-utils/bin/patchelf"
@@ -401,8 +401,7 @@ class BuildSystemBase(CraftBase):
             newRpath.add(craftRpath)
             return utils.updateRpath(f, currentRpath, newRpath)
 
-        with ThreadPoolExecutor() as executor:
-            return all(list(executor.map(patchRpath, binaryFiles)))
+        return utils.runPerHardLinkGroup(patchRpath, binaryFiles)
 
     def internalPostInstall(self):
         if not super().internalPostInstall():

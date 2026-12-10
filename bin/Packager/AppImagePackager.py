@@ -1,6 +1,5 @@
 import glob
 import os
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import utils
@@ -80,8 +79,7 @@ class AppImagePackager(CollectionPackagerBase):
             lambda x, root: utils.isBinary(x.path),
             lambda x, root: True,
         )
-        with ThreadPoolExecutor() as executor:
-            return all(list(executor.map(fixRpath, elfFiles)))
+        return utils.runPerHardLinkGroup(fixRpath, elfFiles)
 
     def createPackage(self):
         """create a package"""

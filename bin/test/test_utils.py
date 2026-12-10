@@ -1,5 +1,7 @@
 import os
 import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
 
@@ -79,6 +81,42 @@ class UtilsTest(CraftTestBase.CraftTestBase):
                 with open(dest, "r+b") as f:
                     f.write(b"clone")
                 self.assertEqual(src.read_bytes(), data)
+
+    def test_groupByKeys(self):
+        items = [("a", 1), ("b", 2), ("c", 1), ("d", 3), ("e", 2), ("f", 4)]
+        self.assertEqual(utils.groupByKeys(items, lambda x: [x[1]]), [[("a", 1), ("c", 1)], [("b", 2), ("e", 2)], [("d", 3)], [("f", 4)]])
+        merged = utils.groupByKeys(["a1", "b2", "c3", "a2"], lambda x: [x[0], x[1]])
+        self.assertEqual(sorted(map(sorted, merged)), [["a1", "a2", "b2"], ["c3"]])
+
+    def test_runPerHardLinkGroup(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            (tmp / "a").write_text("a")
+            os.link(tmp / "a", tmp / "a-link")
+            os.link(tmp / "a", tmp / "a-link2")
+            (tmp / "b").write_text("b")
+            active = {}
+            overlaps = []
+            parallel = threading.Barrier(2, timeout=5)
+            lock = threading.Lock()
+
+            def func(path):
+                key = utils.fileIdentity(path)
+                with lock:
+                    if active.get(key):
+                        overlaps.append(path)
+                    active[key] = True
+                if path.name in {"a", "b"}:
+                    parallel.wait()
+                time.sleep(0.05)
+                with lock:
+                    active[key] = False
+                return path.name != "b"
+
+            paths = [tmp / "a", tmp / "a-link", tmp / "b", tmp / "a-link2"]
+            self.assertFalse(utils.runPerHardLinkGroup(func, paths))
+            self.assertEqual(overlaps, [])
+            self.assertTrue(utils.runPerHardLinkGroup(lambda path: True, paths))
 
 
 if __name__ == "__main__":

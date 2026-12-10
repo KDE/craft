@@ -40,6 +40,7 @@ import stat
 import struct
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Iterable, Optional
 
@@ -1045,6 +1046,40 @@ def getRpath(path: Path):
             else:
                 return None
         return set(filter(None, log.getvalue().strip().split(":")))
+
+
+def fileIdentity(path) -> tuple[int, int]:
+    st = os.lstat(path)
+    return st.st_dev, st.st_ino
+
+
+def groupByKeys(items, keysOf) -> list[list]:
+    groups: list[list] = []
+    owners: dict = {}
+    for item in items:
+        keys = keysOf(item)
+        indices = sorted({owners[k] for k in keys if k in owners})
+        if indices:
+            target = indices[0]
+            for index in indices[1:]:
+                groups[target] += groups[index]
+                groups[index] = []
+                for key, owner in owners.items():
+                    if owner == index:
+                        owners[key] = target
+        else:
+            target = len(groups)
+            groups.append([])
+        groups[target].append(item)
+        for key in keys:
+            owners[key] = target
+    return [group for group in groups if group]
+
+
+def runPerHardLinkGroup(func, paths) -> bool:
+    groups = groupByKeys(paths, lambda path: [fileIdentity(path)])
+    with ThreadPoolExecutor() as executor:
+        return all(list(executor.map(lambda group: all([func(path) for path in group]), groups)))
 
 
 def updateRpath(path: Path, oldRpath: set, newRpath: set):
