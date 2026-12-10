@@ -6,6 +6,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -19,6 +20,9 @@ from Utils import GetFiles
 
 if TYPE_CHECKING:
     from Blueprints.CraftPackageObject import CraftPackageObject
+
+
+_findApplicationLock = threading.Lock()
 
 
 class CraftCache(object):
@@ -105,11 +109,12 @@ class CraftCache(object):
                 self._helpCache.clear()
 
         # don't look in the build dir etc
-        _cwd = os.getcwd()
-        os.chdir(CraftCore.standardDirs.craftRoot())
-        appLocation = shutil.which(str(app), path=path)
-        if os.path.isdir(_cwd):
-            os.chdir(_cwd)
+        with _findApplicationLock:
+            _cwd = os.getcwd()
+            os.chdir(CraftCore.standardDirs.craftRoot())
+            appLocation = shutil.which(str(app), path=path)
+            if os.path.isdir(_cwd):
+                os.chdir(_cwd)
 
         if appLocation:
             appLocation = Path(appLocation).resolve()
