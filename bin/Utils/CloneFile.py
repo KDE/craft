@@ -18,10 +18,13 @@ import os
 import shutil
 import sys
 from pathlib import Path
+from typing import Optional, Union
 
 from CraftCore import CraftCore
 
 _deviceSupport: dict[int, bool] = {}
+
+StrPath = Union[str, os.PathLike]
 
 _UNSUPPORTED_ERRNOS = {
     errno.EOPNOTSUPP,
@@ -38,7 +41,7 @@ def _kernel32():
     return ctypes.WinDLL("kernel32", use_last_error=True)
 
 
-def _windowsVolumeSupportsClones(path: Path) -> bool:
+def _windowsVolumeSupportsClones(path: StrPath) -> bool:
     from ctypes import wintypes
 
     # CopyFile only clones on ReFS since Windows 11 24H2
@@ -55,12 +58,12 @@ def _windowsVolumeSupportsClones(path: Path) -> bool:
     return bool(flags.value & FILE_SUPPORTS_BLOCK_REFCOUNTING)
 
 
-def _cloneWindows(src: Path, dest: Path) -> None:
+def _cloneWindows(src: StrPath, dest: StrPath) -> None:
     if not _kernel32().CopyFileW(str(src), str(dest), True):
         raise ctypes.WinError(ctypes.get_last_error())
 
 
-def _cloneLinux(src: Path, dest: Path) -> None:
+def _cloneLinux(src: StrPath, dest: StrPath) -> None:
     import fcntl
 
     FICLONE = 0x40049409
@@ -79,7 +82,7 @@ def _libc():
     return ctypes.CDLL(None, use_errno=True)
 
 
-def _cloneMac(src: Path, dest: Path) -> None:
+def _cloneMac(src: StrPath, dest: StrPath) -> None:
     libc = _libc()
     CLONE_NOFOLLOW = 0x0001
     if libc.clonefile(os.fsencode(src), os.fsencode(dest), CLONE_NOFOLLOW) != 0:
@@ -87,18 +90,18 @@ def _cloneMac(src: Path, dest: Path) -> None:
         raise OSError(err, os.strerror(err))
 
 
-def clone(src: Path, dest: Path) -> bool:
+def clone(src: StrPath, dest: StrPath, device: Optional[int] = None) -> bool:
     """Clone the regular file src to dest, which must not exist yet.
 
+    device is the st_dev of the folder of dest, if the caller already knows it.
     Returns False if the file system doesn't support clones, the caller then has to copy or link the file.
     Raises FileExistsError if dest exists.
     """
-    src = Path(src)
-    dest = Path(dest)
-    device = dest.parent.stat().st_dev
+    if device is None:
+        device = Path(dest).parent.stat().st_dev
     if sys.platform == "win32":
         if device not in _deviceSupport:
-            _deviceSupport[device] = _windowsVolumeSupportsClones(dest.parent)
+            _deviceSupport[device] = _windowsVolumeSupportsClones(Path(dest).parent)
         impl = _cloneWindows
     elif sys.platform == "linux":
         impl = _cloneLinux

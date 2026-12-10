@@ -29,6 +29,7 @@
 import configparser
 import contextlib
 import ctypes
+import functools
 import glob
 import io
 import mmap
@@ -494,38 +495,77 @@ def copyDir(
     """copy directory from srcdir to destdir"""
     CraftCore.log.debug("copyDir called. srcdir: %s, destdir: %s" % (srcdir, destdir))
 
-    srcdir = Path(srcdir)
-    if not srcdir.exists():
+    srcdir = str(Path(srcdir))
+    if not os.path.exists(srcdir):
         CraftCore.log.warning(f"copyDir called. srcdir: {srcdir} does not exists")
         return False
-    destdir = Path(destdir)
-    if not destdir.exists():
-        createDir(destdir)
-
+    destdir = str(Path(destdir))
+    useClones = CraftCore.settings.getboolean("General", "UseClones", True)
     try:
-        with os.scandir(srcdir) as scan:
-            for entry in scan:
-                dest = destdir / Path(entry.path).parent.relative_to(srcdir) / entry.name
-                if entry.is_dir():
-                    if entry.is_symlink():
-                        # copy the symlinks without resolving them
-                        if not copyFile(entry.path, dest, linkOnly=False):
-                            return False
-                        if copiedFiles is not None:
-                            copiedFiles.append(str(dest))
-                    else:
-                        if not copyDir(entry.path, dest, copiedFiles=copiedFiles, linkOnly=linkOnly):
-                            return False
-                else:
-                    # symlinks to files are included in `files`
-                    if not copyFile(entry.path, dest, linkOnly=linkOnly):
-                        return False
-                    if copiedFiles is not None:
-                        copiedFiles.append(str(dest))
+        return _copyDirContent(srcdir, destdir, linkOnly, useClones, copiedFiles)
     except Exception as e:
         CraftCore.log.error(f"Failed to copy dir:\n{srcdir} to\n{destdir}", exc_info=e)
         return False
+
+
+def _copyDirContent(srcdir: str, destdir: str, linkOnly: bool, useClones: bool, copiedFiles: Optional[list[str]]) -> bool:
+    os.makedirs(destdir, exist_ok=True)
+    destDevice = os.stat(destdir).st_dev
+    cloneDevice = destDevice if os.stat(srcdir).st_dev == destDevice else None
+    with os.scandir(srcdir) as scan:
+        for entry in scan:
+            dest = os.path.join(destdir, entry.name)
+            isLink = entry.is_symlink()
+            if entry.is_dir() and not isLink:
+                if not _copyDirContent(entry.path, dest, linkOnly, useClones, copiedFiles):
+                    return False
+                continue
+            try:
+                _copyNewFile(entry.path, dest, isLink, cloneDevice, linkOnly, useClones)
+            except OSError:
+                if not copyFile(entry.path, dest, linkOnly=linkOnly):
+                    return False
+            if copiedFiles is not None:
+                copiedFiles.append(dest)
     return True
+
+
+def _copyNewFile(src: str, dest: str, isLink: bool, cloneDevice: Optional[int], linkOnly: bool, useClones: bool) -> None:
+    if isLink:
+        shutil.copy2(src, dest, follow_symlinks=False)
+        return
+    if cloneDevice is not None:
+        if useClones and CloneFile.clone(src, dest, cloneDevice):
+            return
+        if linkOnly:
+            try:
+                os.link(src, dest)
+                return
+            except FileExistsError:
+                raise
+            except OSError:
+                CraftCore.log.warning(f"Failed to create hardlink {dest} for {src}")
+    _copyFileExclusive(src, dest)
+
+
+@functools.cache
+def _kernel32():
+    return ctypes.WinDLL("kernel32", use_last_error=True)
+
+
+def _copyFileExclusive(src: str, dest: str) -> None:
+    if CraftCore.compiler.hostPlatform.isWindows:
+        if not _kernel32().CopyFileW(src, dest, True):
+            raise ctypes.WinError(ctypes.get_last_error())
+        return
+    with open(src, "rb") as s, open(dest, "xb") as d:
+        try:
+            shutil.copyfileobj(s, d, 1 << 20)
+        except BaseException:
+            d.close()
+            os.unlink(dest)
+            raise
+    shutil.copystat(src, dest)
 
 
 def globCopyDir(

@@ -7,6 +7,7 @@ from pathlib import Path
 
 import CraftTestBase
 import utils
+from CraftCore import CraftCore
 from Utils import CloneFile
 
 
@@ -81,6 +82,54 @@ class UtilsTest(CraftTestBase.CraftTestBase):
                 with open(dest, "r+b") as f:
                     f.write(b"clone")
                 self.assertEqual(src.read_bytes(), data)
+
+    def test_copyDir(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "src"
+            dest = Path(tmp) / "dest"
+            outside = Path(tmp) / "outside"
+            outside.write_bytes(b"outside")
+            (src / "bin").mkdir(parents=True)
+            (src / "share" / "doc").mkdir(parents=True)
+            (src / "bin" / "app").write_bytes(b"app")
+            (src / "bin" / "case").write_bytes(b"case")
+            (src / "bin" / "replaced-link").write_bytes(b"file")
+            (src / "share" / "doc" / "readme").write_bytes(b"readme")
+            (dest / "bin").mkdir(parents=True)
+            (dest / "bin" / "app").write_bytes(b"old")
+            (dest / "bin" / "CASE").write_bytes(b"old")
+            (dest / "bin" / "other").write_bytes(b"other")
+            hasLinks = True
+            try:
+                os.symlink("app", src / "bin" / "app-link")
+                os.symlink("share", src / "share-link", target_is_directory=True)
+                os.symlink(outside, dest / "bin" / "replaced-link")
+            except OSError:
+                hasLinks = False
+
+            copied = []
+            with self.assertLogs(CraftCore.log, level="WARNING") as logs:
+                self.assertTrue(utils.copyDir(src, dest, copiedFiles=copied))
+            self.assertTrue(any("Overriding" in line and "app" in line for line in logs.output))
+
+            self.assertEqual((dest / "bin" / "app").read_bytes(), b"app")
+            self.assertEqual((dest / "bin" / "case").read_bytes(), b"case")
+            self.assertEqual((dest / "bin" / "other").read_bytes(), b"other")
+            self.assertEqual((dest / "share" / "doc" / "readme").read_bytes(), b"readme")
+            expected = {dest / "bin" / "app", dest / "bin" / "case", dest / "bin" / "replaced-link", dest / "share" / "doc" / "readme"}
+            if hasLinks:
+                self.assertEqual(os.readlink(dest / "bin" / "app-link"), "app")
+                self.assertEqual(os.readlink(dest / "share-link"), "share")
+                self.assertFalse((dest / "bin" / "replaced-link").is_symlink())
+                self.assertEqual(outside.read_bytes(), b"outside")
+                expected |= {dest / "bin" / "app-link", dest / "share-link"}
+            self.assertEqual((dest / "bin" / "replaced-link").read_bytes(), b"file")
+            self.assertEqual({Path(f) for f in copied}, expected)
+            self.assertTrue(all(isinstance(f, str) for f in copied))
+
+            self.assertTrue(utils.copyDir(src, dest))
+            self.assertEqual((dest / "bin" / "app").read_bytes(), b"app")
+            self.assertFalse(utils.copyDir(Path(tmp) / "missing", dest))
 
     def test_cloneDoesntTouchAnExistingFile(self):
         with tempfile.TemporaryDirectory() as tmp:
