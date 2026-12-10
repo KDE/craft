@@ -99,13 +99,14 @@ def clone(src: StrPath, dest: StrPath, device: Optional[int] = None) -> bool:
     """
     if device is None:
         device = Path(dest).parent.stat().st_dev
-    if sys.platform == "win32":
+    hostPlatform = CraftCore.compiler.hostPlatform
+    if hostPlatform.isWindows:
         if device not in _deviceSupport:
             _deviceSupport[device] = _windowsVolumeSupportsClones(Path(dest).parent)
         impl = _cloneWindows
-    elif sys.platform == "linux":
+    elif hostPlatform.isLinux:
         impl = _cloneLinux
-    elif sys.platform == "darwin":
+    elif hostPlatform.isMacOS:
         impl = _cloneMac
     else:
         return False
