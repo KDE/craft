@@ -382,16 +382,17 @@ class BuildSystemBase(CraftBase):
         if not patchElf.exists():
             CraftCore.log.info("Skipping elf patching during bootstrapping")
             return True
-        for f in binaryFiles:
+        # replace the old prefix or add it if missing
+        craftRpath = os.path.join(newPrefix, "lib")
+
+        def patchRpath(f):
             if os.path.islink(f):
-                continue
-            # replace the old prefix or add it if missing
-            craftRpath = os.path.join(newPrefix, "lib")
+                return True
             currentRpath = utils.getRpath(f)
             if currentRpath is None:
                 return False
             if not currentRpath:
-                continue
+                return True
             newRpath = currentRpath.copy()
             if self.subinfo.buildPrefix != newPrefix:
                 # remove the old prefix
@@ -400,9 +401,10 @@ class BuildSystemBase(CraftBase):
                     newRpath.remove(rPathToRemove)
             # add the new prefix
             newRpath.add(craftRpath)
-            if not utils.updateRpath(f, currentRpath, newRpath):
-                return False
-        return True
+            return utils.updateRpath(f, currentRpath, newRpath)
+
+        with ThreadPoolExecutor() as executor:
+            return all(list(executor.map(patchRpath, binaryFiles)))
 
     def internalPostInstall(self):
         if not super().internalPostInstall():
