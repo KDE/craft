@@ -36,7 +36,7 @@ from CraftBase import InitGuard
 from CraftCompiler import CraftCompiler
 from CraftCore import CraftCore
 from Packager.CollectionPackagerBase import CollectionPackagerBase
-from Utils import CodeSign
+from Utils import CodeSign, Copy
 
 
 class AppxPackager(CollectionPackagerBase):
@@ -235,7 +235,7 @@ class AppxPackager(CollectionPackagerBase):
                 CraftCore.log.error(f"Failed to find {icon}")
                 return False
             for n in names:
-                if not utils.copyFile(n, os.path.join(self.archiveDir(), "Assets", os.path.basename(n))):
+                if not Copy.copyFile(n, os.path.join(self.archiveDir(), "Assets", os.path.basename(n))):
                     return False
         return True
 

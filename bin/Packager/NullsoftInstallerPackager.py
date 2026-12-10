@@ -35,7 +35,7 @@ from CraftBase import InitGuard
 from CraftCore import CraftCore
 from CraftOS.osutils import OsUtils
 from Packager.PortablePackager import PortablePackager
-from Utils import CodeSign, CraftHash
+from Utils import CodeSign, Copy, CraftHash
 
 
 class NullsoftInstallerPackager(PortablePackager):
@@ -150,7 +150,7 @@ class NullsoftInstallerPackager(PortablePackager):
         if not sevenZPath.exists():
             CraftCore.log.warning("Failed to find 7z")
             return None
-        if not (utils.copyFile(sevenZPath, sevenZDest) and CodeSign.signWindows([sevenZDest])):
+        if not (Copy.copyFile(sevenZPath, sevenZDest) and CodeSign.signWindows([sevenZDest])):
             return None
         return sevenZDest
 

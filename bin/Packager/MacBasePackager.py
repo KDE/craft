@@ -10,7 +10,7 @@ from CraftBase import InitGuard
 from CraftCore import CraftCore
 from CraftStandardDirs import CraftStandardDirs
 from Packager.CollectionPackagerBase import CollectionPackagerBase
-from Utils import CodeSign
+from Utils import CodeSign, Copy
 
 
 class MacBasePackager(CollectionPackagerBase):
@@ -376,7 +376,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as td:
         source = os.path.realpath(sourceFile)
         target = os.path.join(td, os.path.basename(source))
-        utils.copyFile(source, target, linkOnly=False)
+        Copy.copyFile(source, target, linkOnly=False)
         bundler = MacDylibBundler(td, {})
         bundler.bundleLibraryDependencies(Path(target))
         print("Checked libs:", bundler.checkedLibs)

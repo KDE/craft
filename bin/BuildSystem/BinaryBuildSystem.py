@@ -3,9 +3,9 @@
 #
 # installing binary packages
 
-import utils
 from Blueprints.CraftPackageObject import CraftPackageObject
 from BuildSystem.BuildSystemBase import BuildSystemBase
+from Utils import Copy
 
 
 class BinaryBuildSystem(BuildSystemBase):
@@ -21,7 +21,7 @@ class BinaryBuildSystem(BuildSystemBase):
     def install(self):
         if not BuildSystemBase.install(self):
             return False
-        return utils.copyDir(self.sourceDir(), self.installDir(), linkOnly=False)
+        return Copy.copyDir(self.sourceDir(), self.installDir(), linkOnly=False)
 
     def internalPostInstall(self):
         return True

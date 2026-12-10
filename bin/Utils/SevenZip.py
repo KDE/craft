@@ -34,6 +34,7 @@ from pathlib import Path
 
 import utils
 from CraftCore import CraftCore
+from Utils import Copy
 from Utils.StageLogger import StageLogger
 
 try:
@@ -163,7 +164,7 @@ def extract(fileName, destdir, flag=None, keepSymlinksOnWindows=True, extraArgs=
         return False
     # While 7zip supports symlinks cmake 3.8.0 does not support symlinks
     if CraftCore.compiler.platform.isWindows and not keepSymlinksOnWindows:
-        return utils.replaceSymlinksWithCopies(destdir)
+        return Copy.replaceSymlinksWithCopies(destdir)
     return True
 
 

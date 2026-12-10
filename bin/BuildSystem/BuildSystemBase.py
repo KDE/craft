@@ -38,7 +38,7 @@ from CraftBase import CraftBase
 from CraftCore import CraftCore
 from CraftOS.osutils import OsUtils
 from CraftStandardDirs import CraftStandardDirs
-from Utils import CodeSign
+from Utils import CodeSign, Copy
 from Utils.Arguments import Arguments
 from Utils.StageLogger import StageLogger
 
@@ -281,7 +281,7 @@ class BuildSystemBase(CraftBase):
                             CraftCore.log.warning(f"PDB {pdb} for {f} does not exist")
                             continue
                         CraftCore.log.info(f"Install pdb: {pdbDestination} for {os.path.basename(f)}")
-                        if not utils.copyFile(pdb, pdbDestination, linkOnly=False):
+                        if not Copy.copyFile(pdb, pdbDestination, linkOnly=False):
                             return False
             else:
                 if not self.subinfo.options.package.disableStriping:

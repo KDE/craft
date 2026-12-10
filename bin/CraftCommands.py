@@ -41,7 +41,7 @@ from Blueprints.CraftPackageObject import BlueprintNotFoundException, CraftPacka
 from CraftCore import CraftCore
 from CraftOS.osutils import OsUtils
 from options import UserOptions
-from Utils import CraftTimer, GetFiles
+from Utils import Copy, CraftTimer, GetFiles
 from Utils.CraftTitleUpdater import CraftTitleUpdater
 from Utils.StageLogger import StageLogger
 
@@ -91,7 +91,7 @@ def handlePackage(package, buildAction, directTargets):
             CraftCore.debug.debug_line()
             CraftCore.debug.step(f"Handling package: {package}, action: {buildAction} on non-native platform")
             # todo: at least cache the host env....
-            if not utils.copyFile(
+            if not Copy.copyFile(
                 CraftCore.standardDirs.etcDir() / "PristineCraftenv.json", CraftCore.standardDirs.craftHostRoot() / "etc/PristineCraftenv.json"
             ):
                 return False

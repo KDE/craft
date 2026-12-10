@@ -33,7 +33,7 @@ import utils
 from Blueprints.CraftPackageObject import CraftPackageObject
 from CraftCore import CraftCore
 from Source.SourceBase import SourceBase
-from Utils import CraftChoicePrompt, CraftHash, GetFiles
+from Utils import Copy, CraftChoicePrompt, CraftHash, GetFiles
 
 
 class ArchiveSource(SourceBase):
@@ -205,7 +205,7 @@ class ArchiveSource(SourceBase):
                         return utils.system("%s %s" % (filePath, self.subinfo.options.configure.args))
                     elif ext == ".msi":
                         return utils.system("msiexec /package %s %s" % (filePath, self.subinfo.options.configure.args))
-                if not utils.copyFile(filePath, os.path.join(self.workDir(), filename)):
+                if not Copy.copyFile(filePath, os.path.join(self.workDir(), filename)):
                     return False
             else:
                 if not utils.unpackFile(

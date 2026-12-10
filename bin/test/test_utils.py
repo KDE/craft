@@ -8,7 +8,7 @@ from pathlib import Path
 import CraftTestBase
 import utils
 from CraftCore import CraftCore
-from Utils import CloneFile
+from Utils import CloneFile, Copy
 
 
 class UtilsTest(CraftTestBase.CraftTestBase):
@@ -76,7 +76,7 @@ class UtilsTest(CraftTestBase.CraftTestBase):
             dest = Path(tmp) / "sub" / "dest.bin"
             data = os.urandom(1 << 20)
             src.write_bytes(data)
-            self.assertTrue(utils.copyFile(src, dest, linkOnly=True))
+            self.assertTrue(Copy.copyFile(src, dest, linkOnly=True))
             self.assertEqual(dest.read_bytes(), data)
             if CloneFile._deviceSupport.get(dest.parent.stat().st_dev):
                 with open(dest, "r+b") as f:
@@ -109,7 +109,7 @@ class UtilsTest(CraftTestBase.CraftTestBase):
 
             copied = []
             with self.assertLogs(CraftCore.log, level="WARNING") as logs:
-                self.assertTrue(utils.copyDir(src, dest, copiedFiles=copied))
+                self.assertTrue(Copy.copyDir(src, dest, copiedFiles=copied))
             self.assertTrue(any("Overriding" in line and "app" in line for line in logs.output))
 
             self.assertEqual((dest / "bin" / "app").read_bytes(), b"app")
@@ -127,9 +127,9 @@ class UtilsTest(CraftTestBase.CraftTestBase):
             self.assertEqual({Path(f) for f in copied}, expected)
             self.assertTrue(all(isinstance(f, str) for f in copied))
 
-            self.assertTrue(utils.copyDir(src, dest))
+            self.assertTrue(Copy.copyDir(src, dest))
             self.assertEqual((dest / "bin" / "app").read_bytes(), b"app")
-            self.assertFalse(utils.copyDir(Path(tmp) / "missing", dest))
+            self.assertFalse(Copy.copyDir(Path(tmp) / "missing", dest))
 
     def test_cloneDoesntTouchAnExistingFile(self):
         with tempfile.TemporaryDirectory() as tmp:

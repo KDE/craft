@@ -28,6 +28,7 @@ from pathlib import Path
 import utils
 from CraftCore import CraftCore
 from Packager.PackagerBase import PackagerBase
+from Utils import Copy
 
 
 class DesktopEntry(PackagerBase):
@@ -76,9 +77,9 @@ class DesktopEntry(PackagerBase):
                 useAbsolutePath=True,
             ):
                 return False
-            if not utils.copyFile(targetPlist, targetShimBundle / "Contents/Info.plist", linkOnly=False):
+            if not Copy.copyFile(targetPlist, targetShimBundle / "Contents/Info.plist", linkOnly=False):
                 return False
-            if targetIcon and not utils.copyFile(
+            if targetIcon and not Copy.copyFile(
                 targetBundle / "Contents/Resources" / targetIcon,
                 targetShimBundle / "Contents/Resources" / targetIcon,
                 linkOnly=False,

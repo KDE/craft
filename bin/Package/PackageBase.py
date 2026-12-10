@@ -13,7 +13,7 @@ from Blueprints.CraftPackageObject import BlueprintException
 from CraftBase import CraftBase
 from CraftCore import CraftCore
 from CraftOS.osutils import OsUtils
-from Utils import CraftChoicePrompt, CraftHash, GetFiles
+from Utils import Copy, CraftChoicePrompt, CraftHash, GetFiles
 from Utils.CraftManifest import CraftManifest, FileType
 
 
@@ -60,7 +60,7 @@ class PackageBase(CraftBase):
                     return False
             for imageDir in [self.imageDir(), self.symbolsImageDir()]:
                 if imageDir.exists():
-                    if not utils.copyDir(
+                    if not Copy.copyDir(
                         imageDir,
                         CraftCore.standardDirs.craftRoot(),
                         copiedFiles=copiedFiles,

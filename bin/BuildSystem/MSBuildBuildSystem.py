@@ -31,6 +31,7 @@ from Blueprints.CraftPackageObject import CraftPackageObject
 from BuildSystem.BuildSystemBase import BuildSystemBase
 from CraftCore import CraftCore
 from CraftStandardDirs import CraftStandardDirs
+from Utils import Copy
 
 
 class MSBuildBuildSystem(BuildSystemBase):
@@ -47,7 +48,7 @@ class MSBuildBuildSystem(BuildSystemBase):
     def _globCopy(self, sourceDir: str, destDir: str, patterns: list[str]):
         for pattern in patterns:
             for f in glob.glob(os.path.join(sourceDir, pattern), recursive=True):
-                if not utils.copyFile(f, os.path.join(destDir, os.path.basename(f)), linkOnly=False):
+                if not Copy.copyFile(f, os.path.join(destDir, os.path.basename(f)), linkOnly=False):
                     return False
         return True
 

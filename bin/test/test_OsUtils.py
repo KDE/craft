@@ -5,10 +5,10 @@ import threading
 import unittest
 
 import CraftTestBase
-import utils
 from CraftCore import CraftCore
 from CraftOS.OsDetection import OsDetection
 from CraftOS.osutils import LockFile, OsUtils
+from Utils import Copy
 
 
 class OsUtilsTest(CraftTestBase.CraftTestBase):
@@ -47,8 +47,8 @@ class OsUtilsTest(CraftTestBase.CraftTestBase):
                     test1 = os.path.join(tmp1, "craft_test.exe")
                     test2 = os.path.join(tmp2, "craft_test.exe")
                     cmd = CraftCore.cache.findApplication("cmd")
-                    self.assertEqual(utils.copyFile(cmd, test1, linkOnly=False), True)
-                    self.assertEqual(utils.copyFile(cmd, test2, linkOnly=False), True)
+                    self.assertEqual(Copy.copyFile(cmd, test1, linkOnly=False), True)
+                    self.assertEqual(Copy.copyFile(cmd, test2, linkOnly=False), True)
                     process = subprocess.Popen([test1, "/K"], creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
                     process2 = subprocess.Popen([test2, "/K"], creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
                     try:

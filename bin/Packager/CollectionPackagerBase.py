@@ -37,7 +37,7 @@ from CraftBase import InitGuard
 from CraftCore import CraftCore
 from Package.SourceOnlyPackageBase import SourceOnlyPackageBase
 from Packager.PackagerBase import PackagerBase
-from Utils import CodeSign
+from Utils import CodeSign, Copy
 from Utils.CraftManifest import FileType
 
 
@@ -242,7 +242,7 @@ class CollectionPackagerBase(PackagerBase):
         for entry in utils.filterDirectoryContent(srcDir, self.whitelisted, self.blacklisted, handleAppBundleAsFile=True):
             entry_target = os.path.join(destDir, os.path.relpath(entry, srcDir))
             if os.path.isfile(entry) or os.path.islink(entry):
-                if not utils.copyFile(entry, entry_target, linkOnly=False):
+                if not Copy.copyFile(entry, entry_target, linkOnly=False):
                     return False
                 if utils.isBinary(entry_target):
                     if doSign:
@@ -250,7 +250,7 @@ class CollectionPackagerBase(PackagerBase):
             else:
                 # .app or .dSYM
                 assert CraftCore.compiler.platform.isMacOS
-                if not utils.copyDir(entry, entry_target, linkOnly=False):
+                if not Copy.copyDir(entry, entry_target, linkOnly=False):
                     return False
 
         return True

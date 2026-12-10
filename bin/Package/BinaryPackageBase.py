@@ -7,12 +7,12 @@ import re
 import stat
 from pathlib import Path
 
-import utils
 from BuildSystem.BinaryBuildSystem import BinaryBuildSystem
 from CraftCore import CraftCore
 from Package.PackageBase import PackageBase
 from Packager.TypePackager import TypePackager
 from Source.MultiSource import MultiSource
+from Utils import Copy
 
 
 class BinaryPackageBase(PackageBase, MultiSource, BinaryBuildSystem, TypePackager):
@@ -37,7 +37,7 @@ class BinaryPackageBase(PackageBase, MultiSource, BinaryBuildSystem, TypePackage
                 name = re.sub(reLib, "", name)
                 dest = Path(path) / name
                 if not dest.exists():
-                    if not utils.copyFile(f, dest, linkOnly=False):
+                    if not Copy.copyFile(f, dest, linkOnly=False):
                         return False
         if CraftCore.compiler.platform.isUnix:
             for f in glob.glob(f"{self.installDir()}/**/*.AppImage", recursive=True):
