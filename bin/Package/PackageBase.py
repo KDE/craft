@@ -6,6 +6,7 @@ import json
 import os
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Optional
 
 import utils
 from Blueprints.CraftPackageObject import BlueprintException
@@ -253,18 +254,25 @@ class PackageBase(CraftBase):
         class File:
             path: Path
             hash: str
+            currentHash: Optional[str] = None
+
+        def digest(file: File) -> Optional[str]:
+            if not file.hash or not file.path.is_file():
+                return None
+            algorithm = CraftHash.HashAlgorithm.getAlgorithmFromPrefix(file.hash)
+            return algorithm.stringPrefix() + CraftHash.digestFile(file.path, algorithm)
 
         fileList = [File(rootdir / file, hash) for file, hash in fileList]
+        with ThreadPoolExecutor() as executor:
+            for file, currentHash in zip(fileList, executor.map(digest, fileList)):
+                file.currentHash = currentHash
         # ensure the files are sorted, that way we can delete empty dirs when going a lvl up
         fileList = sorted(fileList, key=lambda x: (len(x.path.parents), x.path))
 
         while len(fileList) > 0:
             file = fileList.pop()
             if file.path.is_file():
-                if file.hash:
-                    algorithm = CraftHash.HashAlgorithm.getAlgorithmFromPrefix(file.hash)
-                    currentHash = algorithm.stringPrefix() + CraftHash.digestFile(file.path, algorithm)
-                if not file.hash or currentHash == file.hash:
+                if not file.hash or file.currentHash == file.hash:
                     OsUtils.rm(file.path, True)
                 else:
                     CraftCore.log.warning(
