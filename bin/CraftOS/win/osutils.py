@@ -67,12 +67,18 @@ class OsUtils(CraftOS.OsUtilsBase.OsUtilsBase):
             OsUtils.setWritable(path)
         with os.scandir(path) as scan:
             for f in scan:
-                if f.is_dir() and not OsUtils.isLink(f.path):
+                if f.stat(follow_symlinks=False).st_file_attributes & FileAttributes.FILE_ATTRIBUTE_REPARSE_POINT:
+                    if not OsUtils.rm(f.path, force):
+                        return False
+                elif f.is_dir(follow_symlinks=False):
                     if not OsUtils.rmDir(f.path, force):
                         return False
                 else:
-                    if not OsUtils.rm(f.path, force):
-                        return False
+                    try:
+                        os.remove(f.path)
+                    except OSError:
+                        if not OsUtils.rm(f.path, force):
+                            return False
         try:
             os.rmdir(path)
         except:

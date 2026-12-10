@@ -21,6 +21,24 @@ class OsUtilsTest(CraftTestBase.CraftTestBase):
         dirName = tempfile.mkdtemp()
         OsUtils.rmDir(dirName)
 
+    def test_rmDirKeepsLinkTargets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = os.path.join(tmp, "target")
+            os.makedirs(target)
+            with open(os.path.join(target, "keep"), "w") as f:
+                f.write("keep")
+            tree = os.path.join(tmp, "tree")
+            os.makedirs(os.path.join(tree, "sub"))
+            with open(os.path.join(tree, "sub", "file"), "w") as f:
+                f.write("file")
+            try:
+                os.symlink(target, os.path.join(tree, "sub", "link"), target_is_directory=True)
+            except OSError:
+                self.skipTest("creating symlinks isn't allowed")
+            self.assertTrue(OsUtils.rmDir(tree, force=True))
+            self.assertFalse(os.path.exists(tree))
+            self.assertTrue(os.path.exists(os.path.join(target, "keep")))
+
     def test_killProcess(self):
         # TODO: find a better test app than the cmd windows
         if OsDetection.isWin():
