@@ -231,12 +231,14 @@ def destroyCraftRoot() -> bool:
         CraftCore.standardDirs.downloadDir(),
         CraftCore.standardDirs.craftBin().parent,
         CraftCore.standardDirs.blueprintRoot(),
+        CraftCore.standardDirs.etcDir() / "virtualenv/craft",
     ]
     # dirs with possible interesting sub dirs
     maybeKeepDir = [
         CraftCore.standardDirs.craftRoot(),
         CraftCore.standardDirs.etcDir(),
         CraftCore.standardDirs.etcDir() / "blueprints",  # might contain blueprintRoot
+        CraftCore.standardDirs.etcDir() / "virtualenv",
     ]
 
     def deleteEntry(path):

@@ -164,7 +164,7 @@ def main(timer):
         action="store_true",
         dest="doDestroyCraftRoot",
         default=False,
-        help="DANGEROUS: Recursively delete everything in the Craft root directory besides the CraftSettings.ini, the download directory and the craft folder itself",
+        help="DANGEROUS: Recursively delete everything in the Craft root directory besides the CraftSettings.ini, the download directory, the Python venv of Craft and the craft folder itself",
     )
     parser.add_argument(
         "--offline",
