@@ -82,6 +82,19 @@ class UtilsTest(CraftTestBase.CraftTestBase):
                     f.write(b"clone")
                 self.assertEqual(src.read_bytes(), data)
 
+    def test_cloneDoesntTouchAnExistingFile(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "src.bin"
+            dest = Path(tmp) / "dest.bin"
+            src.write_bytes(b"src")
+            dest.write_bytes(b"dest")
+            CloneFile._deviceSupport.pop(dest.parent.stat().st_dev, None)
+            try:
+                CloneFile.clone(src, dest)
+            except FileExistsError:
+                pass
+            self.assertEqual(dest.read_bytes(), b"dest")
+
     def test_groupByKeys(self):
         items = [("a", 1), ("b", 2), ("c", 1), ("d", 3), ("e", 2), ("f", 4)]
         self.assertEqual(utils.groupByKeys(items, lambda x: [x[1]]), [[("a", 1), ("c", 1)], [("b", 2), ("e", 2)], [("d", 3)], [("f", 4)]])

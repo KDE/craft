@@ -64,13 +64,13 @@ def _cloneLinux(src: Path, dest: Path) -> None:
     import fcntl
 
     FICLONE = 0x40049409
-    try:
-        with open(src, "rb") as s, open(dest, "xb") as d:
+    with open(src, "rb") as s, open(dest, "xb") as d:
+        try:
             fcntl.ioctl(d.fileno(), FICLONE, s.fileno())
-    except OSError:
-        if dest.exists():
-            dest.unlink()
-        raise
+        except OSError:
+            d.close()
+            os.unlink(dest)
+            raise
     shutil.copystat(src, dest, follow_symlinks=False)
 
 
@@ -91,6 +91,7 @@ def clone(src: Path, dest: Path) -> bool:
     """Clone the regular file src to dest, which must not exist yet.
 
     Returns False if the file system doesn't support clones, the caller then has to copy or link the file.
+    Raises FileExistsError if dest exists.
     """
     src = Path(src)
     dest = Path(dest)
@@ -109,6 +110,8 @@ def clone(src: Path, dest: Path) -> bool:
         return False
     try:
         impl(src, dest)
+    except FileExistsError:
+        raise
     except OSError as e:
         if e.errno in _UNSUPPORTED_ERRNOS:
             CraftCore.log.debug(f"Cloning isn't supported on the volume of {dest}, falling back: {e}")
