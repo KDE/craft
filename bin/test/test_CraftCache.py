@@ -40,6 +40,7 @@ class CraftCacheTest(CraftTestBase.CraftTestBase):
         with tempfile.TemporaryDirectory() as tmp:
             app = self.createApp(Path(tmp) / "craft-test-app")
             self.assertEqual(Path(CraftCache._which("craft-test-app", tmp)), app)
+            self.assertEqual(Path(CraftCache._which("craft-test-app", Path(tmp))), app)
             self.assertEqual(Path(CraftCache._which(str(app), None)), app)
             self.assertIsNone(CraftCache._which("craft-test-app", ""))
 

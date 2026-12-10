@@ -109,6 +109,7 @@ class CraftCache(object):
         else:
             if path is None:
                 path = os.environ.get("PATH", os.defpath)
+            path = os.fspath(path)
             if not path:
                 return None
             dirs = path.split(os.pathsep)
