@@ -3,10 +3,8 @@ import json
 import os
 import pickle
 import re
-import shutil
 import subprocess
 import tempfile
-import threading
 import time
 import urllib.error
 import urllib.request
@@ -15,14 +13,12 @@ from typing import TYPE_CHECKING, Optional
 
 from Blueprints.CraftVersion import CraftVersion
 from CraftCore import AutoImport, CraftCore
+from CraftOS.osutils import OsUtils
 from CraftStandardDirs import CraftStandardDirs
 from Utils import GetFiles
 
 if TYPE_CHECKING:
     from Blueprints.CraftPackageObject import CraftPackageObject
-
-
-_findApplicationLock = threading.Lock()
 
 
 class CraftCache(object):
@@ -100,6 +96,32 @@ class CraftCache(object):
         CraftCore.log.debug("Clear utils cache")
         CraftCore.cache = CraftCache()
 
+    @staticmethod
+    def _which(app: str, path: Optional[str]) -> Optional[str]:
+        root = CraftCore.standardDirs.craftRoot()
+        dirname, app = os.path.split(app)
+        if dirname:
+            dirs = [dirname]
+        else:
+            if path is None:
+                path = os.environ.get("PATH", os.defpath)
+            if not path:
+                return None
+            dirs = path.split(os.pathsep)
+            if OsUtils.isWin():
+                dirs.insert(0, os.curdir)
+        names = [app]
+        if OsUtils.isWin():
+            pathext = [ext for ext in os.environ.get("PATHEXT", ".COM;.EXE;.BAT;.CMD").split(os.pathsep) if ext]
+            if not any(app.lower().endswith(ext.lower()) for ext in pathext):
+                names = [app + ext for ext in pathext]
+        for d in dirs:
+            for name in names:
+                candidate = os.path.join(root, d, name)
+                if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+                    return candidate
+        return None
+
     def findApplication(self, app, path=None, forceCache: bool = False) -> Path:
         if app in self._nonPersistentCache.applicationLocations:
             appLocation = Path(self._nonPersistentCache.applicationLocations[app])
@@ -108,13 +130,7 @@ class CraftCache(object):
             else:
                 self._helpCache.clear()
 
-        # don't look in the build dir etc
-        with _findApplicationLock:
-            _cwd = os.getcwd()
-            os.chdir(CraftCore.standardDirs.craftRoot())
-            appLocation = shutil.which(str(app), path=path)
-            if os.path.isdir(_cwd):
-                os.chdir(_cwd)
+        appLocation = CraftCache._which(str(app), path)
 
         if appLocation:
             appLocation = Path(appLocation).resolve()
