@@ -34,7 +34,7 @@ import sys
 import threading
 import urllib.parse
 import urllib.request
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from pathlib import Path
 
 import utils
@@ -126,6 +126,12 @@ def _contentLength(url) -> int | None:
         return None
 
 
+def _updateTotal(progress, task, url):
+    total = _contentLength(url)
+    with suppress(KeyError):
+        progress.update(task, total=total)
+
+
 def _systemWithProgress(command, url, absFilename: Path) -> bool:
     (CraftCore.log.debug if _isBackground() else CraftCore.log.info)(f"{Path(command[0]).stem} {url}")
     console = utils.richConsole()
@@ -142,7 +148,7 @@ def _systemWithProgress(command, url, absFilename: Path) -> bool:
     reader = threading.Thread(target=lambda: output.append(proc.stdout.read()), daemon=True)
     reader.start()
     with _downloadTask(console, absFilename.name) as (progress, task):
-        threading.Thread(target=lambda: progress.update(task, total=_contentLength(url)), daemon=True).start()
+        threading.Thread(target=_updateTotal, args=(progress, task, url), daemon=True).start()
         while reader.is_alive():
             reader.join(0.2)
             progress.update(task, completed=absFilename.stat().st_size if absFilename.exists() else 0)
