@@ -186,7 +186,11 @@ else:
             if CraftCore.compiler.platform.isMacOS:
                 self.subinfo.options.configure.noLibDir = True
                 self.subinfo.options.configure.staticArgs = Arguments()
-                self.subinfo.options.configure.args += [f"--enable-framework={CraftCore.standardDirs.craftRoot()}/lib"]
+                self.subinfo.options.configure.args += [
+                    f"--enable-framework={CraftCore.standardDirs.craftRoot()}/lib",
+                    "--with-dbmliborder=ndbm",
+                    "py_cv_module__gdbm=n/a",
+                ]
                 self.subinfo.options.install.args += [f"PYTHONAPPSDIR={CraftCore.standardDirs.craftRoot()}"]
 
         def install(self):
