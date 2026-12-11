@@ -63,7 +63,7 @@ class subinfo(info.infoclass):
 
         self.patchLevel["3.11.7"] = 3
         self.patchLevel["3.11.11"] = 1
-        self.patchLevel["3.14.10"] = 1
+        self.patchLevel["3.14.10"] = 2
 
         self.defaultTarget = "3.14.10"
 
