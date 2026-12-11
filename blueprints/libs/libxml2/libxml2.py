@@ -59,4 +59,4 @@ class Package(CMakePackageBase):
             f"-DLIBXML2_WITH_ICONV={(self.subinfo.options.isActive('libs/iconv') or CraftCore.compiler.platform.isMacOS).asOnOff}",
         ]
         if CraftCore.compiler.platform.isAndroid:
-            self.subinfo.options.configure.args += ["-DLIBXML2_WITH_PROGRAMS=OFF", "-DLIBXML2_WITH_TESTS=OFF"]
+            self.subinfo.options.configure.args += ["-DLIBXML2_WITH_PROGRAMS=OFF", "-DLIBXML2_WITH_TESTS=OFF", "-DLIBXML2_WITH_THREADS=OFF"]
