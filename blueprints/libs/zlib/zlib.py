@@ -41,19 +41,19 @@ class subinfo(info.infoclass):
         ]
 
         self.patchToApply["1.3.2"] = [
-            ("1.3.2/zlib-1.3.2-0001-don-t-conditonlessly-define-Z_HAVE_UNISTD_H.patch", 1),
-            ("1.3.2/zlib-1.3.2-0002-zlib-library-name-needs-to-be-zlib-on-Windows-for-co.patch", 1),
-            ("1.3.2/zlib-1.3.2-0003-special-handling-of-lib-prefix-for-mingw.patch", 1),
-            ("1.3.2/zlib-1.3.2-0004-do-not-set-library-debug-postfix.patch", 1),
-            ("1.3.2/zlib-1.3.2-0005-chore-really-goes-back-to-zlib1.dll-name.patch", 1),
-            ("1.3.2/zlib-1.3.2-gzwrite.patch", 1),
+            (".1.3.2/zlib-1.3.2-0001-don-t-conditonlessly-define-Z_HAVE_UNISTD_H.patch", 1),
+            (".1.3.2/zlib-1.3.2-0002-zlib-library-name-needs-to-be-zlib-on-Windows-for-co.patch", 1),
+            (".1.3.2/zlib-1.3.2-0003-special-handling-of-lib-prefix-for-mingw.patch", 1),
+            (".1.3.2/zlib-1.3.2-0004-do-not-set-library-debug-postfix.patch", 1),
+            (".1.3.2/zlib-1.3.2-0005-chore-really-goes-back-to-zlib1.dll-name.patch", 1),
+            (".1.3.2/zlib-1.3.2-gzwrite.patch", 1),
         ]
         self.patchLevel["1.3.2"] = 2
 
         self.patchToApply["1.4"] = [
-            ("1.4/zlib-1.4-0001-don-t-conditonlessly-define-Z_HAVE_UNISTD_H.patch", 1),
-            ("1.4/zlib-1.4-0002-do-not-set-library-debug-postfix.patch", 1),
-            ("1.4/zlib-1.4-0003-Name-the-shared-library-zlib1-on-Windows.patch", 1),
+            (".1.4/zlib-1.4-0001-don-t-conditonlessly-define-Z_HAVE_UNISTD_H.patch", 1),
+            (".1.4/zlib-1.4-0002-do-not-set-library-debug-postfix.patch", 1),
+            (".1.4/zlib-1.4-0003-Name-the-shared-library-zlib1-on-Windows.patch", 1),
         ]
         self.patchLevel["1.4"] = 2
 
