@@ -15,13 +15,14 @@ class subinfo(info.infoclass):
         self.webpage = "https://tukaani.org/xz"
         self.releaseManagerId = 5277
 
-        for ver in ["5.8.4"]:
+        for ver in ["5.8.4", "5.8.5"]:
             self.targets[ver] = f"https://github.com/tukaani-project/xz/releases/download/v{ver}/xz-{ver}.tar.xz"
             self.targetInstSrc[ver] = f"xz-{ver}"
 
         self.targetDigests["5.8.4"] = (["4ce24038fd4221e0d13bc1a2de7a4db56e90b92b3bf75321f6c14be73f65de4b"], CraftHash.HashAlgorithm.SHA256)
+        self.targetDigests["5.8.5"] = (["753b33d20371fc0765e202763ef7771000b255fcb0b73951cf8c2baa86be47d2"], CraftHash.HashAlgorithm.SHA256)
 
-        self.defaultTarget = "5.8.4"
+        self.defaultTarget = "5.8.5"
 
     def setDependencies(self):
         self.runtimeDependencies["virtual/base"] = None
