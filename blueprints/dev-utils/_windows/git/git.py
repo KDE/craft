@@ -45,7 +45,7 @@ class subinfo(info.infoclass):
         self.archiveNames[ver] = f"PortableGit-{ver}-64-bit.7z"
         self.targetInstallPath[ver] = os.path.join("dev-utils", "git")
         self.targetDigests[ver] = (
-            ["bc980a64e875304ea5aa88386fda37e8a0089d0f2023616b9995b1ca75b471dd"],
+            ["9dd04a608ceb5f6ab32a73709e0ecb159d211da71b697c45ff81f6dd0c6b49c7"],
             CraftHash.HashAlgorithm.SHA256,
         )
         self.defaultTarget = ver
