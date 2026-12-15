@@ -8,7 +8,7 @@ class subinfo(info.infoclass):
     def setTargets(self):
         for ver in ["2.2.3"]:
             self.svnTargets[ver] = ""
-        self.defaultTarget = "2.2.3"
+        self.defaultTarget = "2.2.4"
         self.releaseManagerId = 305188
         self.description = "Generate/parse macOS Alias records from Python"
 
