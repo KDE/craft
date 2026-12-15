@@ -73,7 +73,7 @@ class CMakeBuildSystem(BuildSystemBase):
                 "-DAPPLE_SUPPRESS_X11_WARNING=ON",
                 f"-DCMAKE_OSX_ARCHITECTURES={CraftCore.compiler.architecture.key.name.lower()}",
                 # we want to provide everything ourselves
-                "-DCMAKE_IGNORE_PREFIX_PATH=/opt/homebrew/",
+                "-DCMAKE_IGNORE_PREFIX_PATH=/opt/homebrew/;/usr/local/",
             ]
         elif CraftCore.compiler.platform.isLinux:
             # use the same lib dir on all distributions
