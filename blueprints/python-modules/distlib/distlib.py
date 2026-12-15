@@ -8,7 +8,7 @@ class subinfo(info.infoclass):
     def setTargets(self):
         for ver in ["0.4.4"]:
             self.svnTargets[ver] = ""
-        self.defaultTarget = "0.4.4"
+        self.defaultTarget = "0.4.5"
         self.releaseManagerId = 34504
         self.description = "Distribution utilities"
 
