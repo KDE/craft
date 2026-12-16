@@ -283,15 +283,33 @@ def testColor():
     )
 
 
+def _writeConsoleControl(sequence):
+    console = CraftCore.debug.console
+    if console:
+        if console.is_terminal:
+            with console._lock:
+                console.file.write(sequence)
+                console.file.flush()
+    else:
+        sys.stdout.buffer.write(bytes(sequence, "UTF-8"))
+        sys.stdout.flush()
+
+
 def setConsoleTitle(title):
-    sys.stdout.buffer.write(b"\x1b]0;" + bytes(title, "UTF-8") + b"\x07")
-    sys.stdout.flush()
+    console = CraftCore.debug.console
+    if console:
+        console.set_window_title(title)
+    else:
+        _writeConsoleControl(f"\x1b]0;{title}\x07")
 
 
 def setConsoleProgress(progress):
     assert 0 <= progress <= 100
-    sys.stdout.buffer.write(b"\x1b]9;4;1;" + bytes(str(progress), "UTF-8") + b"\x1b\\")
-    sys.stdout.flush()
+    _writeConsoleControl(f"\x1b]9;4;1;{progress}\x1b\\")
+
+
+def resetConsoleProgress():
+    _writeConsoleControl("\x1b]9;4;0\x1b\\")
 
 
 if __name__ == "__main__":
