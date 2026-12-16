@@ -19,6 +19,7 @@ class subinfo(info.infoclass):
         self.buildDependencies["python-modules/hatchling"] = None
         self.buildDependencies["python-modules/hatch-vcs"] = None
         self.buildDependencies["python-modules/hatch-fancy-pypi-readme"] = None
+        self.buildDependencies["python-modules/python-sbom"] = None
         self.runtimeDependencies["python-modules/filelock"] = None
 
 
