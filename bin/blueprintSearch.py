@@ -101,8 +101,6 @@ class SeachPackage(object):
         return Panel(grid, title=Text(package.path, style="bold cyan"), title_align="left", border_style="blue")
 
     def __str__(self):
-        version, revision = self._installed()
-        latestVersion = self.package.version
         return f"""\
 {self.package}
     Name: {self.displayName}
