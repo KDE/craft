@@ -30,7 +30,6 @@ import os
 import re
 import ssl
 import subprocess
-import sys
 import threading
 import urllib.parse
 import urllib.request
@@ -108,11 +107,8 @@ def _urllibProgress(console, name: str):
     if console:
         with _downloadTask(console, name) as result:
             yield result
-    elif _isBackground():
-        yield None, None
     else:
-        with utils.ProgressBar() as progress:
-            yield progress, None
+        yield None, None
 
 
 def _contentLength(url) -> int | None:
@@ -216,13 +212,7 @@ def getFile(url, destdir, filename="", quiet=None) -> bool:
     with _urllibProgress(console, absFilename.name) as (progress, task):
 
         def dlProgress(count, blockSize, totalSize):
-            if console:
-                progress.update(task, completed=count * blockSize, total=totalSize if totalSize != -1 else None)
-            elif totalSize != -1:
-                progress.print(int(count * blockSize * 100 / totalSize))
-            else:
-                sys.stdout.write(("\r%s bytes downloaded" % (count * blockSize)))
-                sys.stdout.flush()
+            progress.update(task, completed=count * blockSize, total=totalSize if totalSize != -1 else None)
 
         try:
             urllib.request.urlretrieve(

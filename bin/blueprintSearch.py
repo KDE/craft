@@ -8,6 +8,11 @@ from CraftCore import CraftCore
 from options import UserOptions
 from Utils import CraftTimer
 
+try:
+    from rich.progress import track
+except ImportError:
+    track = None
+
 
 class SeachPackage(object):
     def __init__(self, package):
@@ -72,12 +77,11 @@ def packages():
         CraftCore.cache.availablePackages = []
         CraftCore.log.info("Updating search cache:")
         packages = CraftPackageObject.root().allChildren()
-        total = len(packages)
-        with utils.ProgressBar() as progress:
-            for p in packages:
-                package = SeachPackage(p)
-                CraftCore.cache.availablePackages.append(package)
-                progress.print(int(len(CraftCore.cache.availablePackages) / total * 100))
+        console = utils.richConsole()
+        if console:
+            packages = track(packages, description="Blueprints", console=console, transient=True)
+        for p in packages:
+            CraftCore.cache.availablePackages.append(SeachPackage(p))
     return CraftCore.cache.availablePackages
 
 

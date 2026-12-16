@@ -665,48 +665,6 @@ def createShim(shim, target, args=None, guiApp=False, useAbsolutePath=False, kee
     return system(command + ["--"] + args, **kw)
 
 
-class ProgressBar(object):
-    def __init__(self, initialProgess=0):
-        self._lastValue = None
-        self._initialProgress = initialProgess
-        # don't try experiemtns on old terminals
-        self._legacyMode = not CraftCore.settings.getboolean("General", "AllowAnsiColor")
-
-    def print(self, progress: int, force: bool = False):
-        progress = int(progress)
-        progress = max(0, progress)
-        progress = min(100, progress)
-        if not force and not os.isatty(sys.stderr.fileno()):
-            return
-        if self._lastValue == progress:
-            return
-        self._lastValue = progress
-        width, _ = shutil.get_terminal_size((80, 20))
-        if self._legacyMode:
-            width -= 20  # margin
-            times = int(width / 100 * progress)
-            sys.stderr.write("\r{percent}% [{progress}{space}]".format(progress="#" * times, space=" " * (width - times), percent=progress))
-        else:
-            width -= 5  # margin
-            times = int(width / 100 * progress)
-            sys.stderr.write(
-                "\r{percent}% {progress}{fill}".format(
-                    progress="\u2588" * times,
-                    fill="\u2591" * (width - times),
-                    percent=progress,
-                )
-            )
-        sys.stderr.flush()
-
-    def __enter__(self):
-        self.print(self._initialProgress, True)
-        return self
-
-    def __exit__(self, exc_type, exc_value, trback):
-        self.print(100, True)
-        CraftCore.debug.new_line()
-
-
 class ScopedEnv(object):
     def __init__(self, env):
         self.oldEnv = {}
