@@ -17,7 +17,10 @@ class CraftShortPath(object):
         self._longPath = path
         self._shortPath: Path = None
         if not createShortPath:
-            self._createShortPathLambda = CraftShortPath.createJunctionShortPath
+            if ("ShortPath", "DriveLetter") in CraftCore.settings:
+                self._createShortPathLambda = CraftShortPath.createSubstShortPath
+            else:
+                self._createShortPathLambda = CraftShortPath.createJunctionShortPath
         else:
             self._createShortPathLambda = createShortPath
 
