@@ -144,6 +144,52 @@ class MesonBuildSystem(BuildSystemBase):
             # muon applies native files to the build machine only, the host machine needs a cross file
             isMuon = os.path.basename(str(self._meson[0])).startswith("muon")
             args = ["--cross-file" if isMuon else "--native-file", craftCrossFilePath]
+        elif CraftCore.compiler.platform.isIOS:
+            sdk = CraftCore.compiler.appleSdk
+
+            def xcrun(*args):
+                return CraftCore.cache.getCommandOutput("xcrun", f"--sdk {sdk} {' '.join(args)}")[1].strip()
+
+            arch = CraftCore.compiler.architecture.key.name.lower()
+            root = CraftStandardDirs.craftRoot()
+            flags = ["-arch", arch, "-isysroot", xcrun("--show-sdk-path"), CraftCore.compiler.appleDeploymentFlag]
+            compileArgs = flags + [f"-I{root / 'include'}"]
+            linkArgs = flags + [f"-L{root / 'lib'}"]
+            pkgConfig = CraftCore.cache.findApplication("pkg-config")
+            pkgConfigLine = f"pkg-config = {str(pkgConfig)!r}" if pkgConfig else ""
+            config = textwrap.dedent(f"""
+                        [binaries]
+                        c = {xcrun("-f", "clang")!r}
+                        cpp = {xcrun("-f", "clang++")!r}
+                        objc = {xcrun("-f", "clang")!r}
+                        objcpp = {xcrun("-f", "clang++")!r}
+                        ar = {xcrun("-f", "ar")!r}
+                        strip = {xcrun("-f", "strip")!r}
+                        {pkgConfigLine}
+
+                        [built-in options]
+                        c_args = {compileArgs!r}
+                        cpp_args = {compileArgs!r}
+                        objc_args = {compileArgs!r}
+                        objcpp_args = {compileArgs!r}
+                        c_link_args = {linkArgs!r}
+                        cpp_link_args = {linkArgs!r}
+                        objc_link_args = {linkArgs!r}
+                        objcpp_link_args = {linkArgs!r}
+                        pkg_config_path = {str(root / 'lib/pkgconfig')!r}
+
+                        [properties]
+                        needs_exe_wrapper = true
+
+                        [host_machine]
+                        system = 'darwin'
+                        subsystem = {'ios-simulator' if sdk == 'iphonesimulator' else 'ios'!r}
+                        kernel = 'xnu'
+                        cpu_family = {'aarch64' if CraftCore.compiler.architecture.isArm64 else arch!r}
+                        cpu = {arch!r}
+                        endian = 'little'
+                    """)
+            args = ["--cross-file", craftCrossFilePath]
         if config:
             with craftCrossFilePath.open("wt", encoding="UTF-8") as f:
                 f.write(config)
