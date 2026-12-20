@@ -449,18 +449,27 @@ class SetupHelper(object):
         else:
             self._setupUnix()
 
-        PKG_CONFIG_PATH = collections.OrderedDict.fromkeys([os.path.join(CraftCore.standardDirs.craftRoot(), "lib", "pkgconfig")])
-        if "PKG_CONFIG_PATH" in originaleEnv:
-            PKG_CONFIG_PATH.update(collections.OrderedDict.fromkeys(originaleEnv["PKG_CONFIG_PATH"].split(os.path.pathsep)))
+        if CraftCore.compiler.isCrossCompiling:
+            targetPkgConfigDirs = os.path.pathsep.join(
+                [str(CraftCore.standardDirs.craftRoot() / "lib/pkgconfig"), str(CraftCore.standardDirs.craftRoot() / "share/pkgconfig")]
+            )
+            self.addEnvVar("PKG_CONFIG_LIBDIR", targetPkgConfigDirs)
+            self.addEnvVar("PKG_CONFIG_PATH", targetPkgConfigDirs)
         else:
-            pkgCOnfig = shutil.which("pkg-config", path=originaleEnv["PATH"])
-            if pkgCOnfig:
-                out = self._getOutput("pkg-config --variable pc_path pkg-config", shell=True)
-                if out[0] == 0:
-                    PKG_CONFIG_PATH.update(collections.OrderedDict.fromkeys(out[1].split(os.path.pathsep)))
-        # remove homebrew paths on macOS, and covert the dict to a list
-        PKG_CONFIG_PATH = [key for key in PKG_CONFIG_PATH if not (CraftCore.compiler.hostPlatform.isMacOS and key.startswith(("/opt/homebrew", "/usr/local")))]
-        self.prependEnvVar("PKG_CONFIG_PATH", os.path.pathsep.join(PKG_CONFIG_PATH))
+            PKG_CONFIG_PATH = collections.OrderedDict.fromkeys([os.path.join(CraftCore.standardDirs.craftRoot(), "lib", "pkgconfig")])
+            if "PKG_CONFIG_PATH" in originaleEnv:
+                PKG_CONFIG_PATH.update(collections.OrderedDict.fromkeys(originaleEnv["PKG_CONFIG_PATH"].split(os.path.pathsep)))
+            else:
+                pkgCOnfig = shutil.which("pkg-config", path=originaleEnv["PATH"])
+                if pkgCOnfig:
+                    out = self._getOutput("pkg-config --variable pc_path pkg-config", shell=True)
+                    if out[0] == 0:
+                        PKG_CONFIG_PATH.update(collections.OrderedDict.fromkeys(out[1].split(os.path.pathsep)))
+            # remove homebrew paths on macOS, and covert the dict to a list
+            PKG_CONFIG_PATH = [
+                key for key in PKG_CONFIG_PATH if not (CraftCore.compiler.hostPlatform.isMacOS and key.startswith(("/opt/homebrew", "/usr/local")))
+            ]
+            self.prependEnvVar("PKG_CONFIG_PATH", os.path.pathsep.join(PKG_CONFIG_PATH))
 
         self.prependEnvVar("ACLOCAL_PATH", CraftCore.standardDirs.craftRoot() / "share/aclocal")
 
