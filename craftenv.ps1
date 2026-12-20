@@ -65,7 +65,11 @@ else
     break
 }
 
-findPython("$env:CraftRoot\..\etc\virtualenv\craft\Scripts\python.exe")
+if ($IsMacOS -or $IsLinux) {
+    findPython("$env:CraftRoot/../etc/virtualenv/craft/bin/python3")
+} else {
+    findPython("$env:CraftRoot\..\etc\virtualenv\craft\Scripts\python.exe")
+}
 
 if($settings["Paths"].Contains("Python") -and (Test-Path -path $settings["Paths"]["Python"]))
 {

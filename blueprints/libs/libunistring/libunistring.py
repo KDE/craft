@@ -22,6 +22,8 @@ class subinfo(info.infoclass):
         self.targetDigests["1.4.1"] = (["67d88430892527861903788868c77802a217b0959990f7449f2976126a307763"], CraftHash.HashAlgorithm.SHA256)
         self.targetDigests["1.4.2"] = (["5b46e74377ed7409c5b75e7a96f95377b095623b689d8522620927964a41499c"], CraftHash.HashAlgorithm.SHA256)
         self.targetDigests["1.5"] = (["fe89007a8a414ae4790b816b86859e877d3ab135db3c37f06541ff7e85ac344b"], CraftHash.HashAlgorithm.SHA256)
+        self.patchToApply["1.5"] = [("libunistring-1.5-disable-tests.diff", 1)]
+        self.patchLevel["1.5"] = 1
 
         self.defaultTarget = "1.5"
 
@@ -34,5 +36,7 @@ class Package(AutoToolsPackageBase):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.shell.useMSVCCompatEnv = True
+        if not self.buildTests:
+            self.subinfo.options.configure.args += ["--disable-tests"]
         if CraftCore.compiler.platform.isWindows:
             self.subinfo.options.configure.args += ["--disable-namespacing"]

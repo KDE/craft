@@ -40,7 +40,7 @@ class subinfo(info.infoclass):
             return out != b""
 
         # start and restart msys before first use
-        if not (shell.execute(".", "echo", "Init update", bashArguments=["-l"]) and stopProcesses()):
+        if not (shell.execute(".", "source", "/etc/post-install/07-pacman-key.post", bashArguments=["-l"]) and stopProcesses()):
             return False
 
         try:

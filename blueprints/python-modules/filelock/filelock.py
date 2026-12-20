@@ -6,7 +6,7 @@ from Package.PipPackageBase import PipPackageBase
 
 class subinfo(info.infoclass):
     def setTargets(self):
-        for ver in ["4.2.6"]:
+        for ver in ["4.2.7"]:
             self.svnTargets[ver] = ""
         self.defaultTarget = "4.2.7"
         self.releaseManagerId = 11739
@@ -18,6 +18,7 @@ class subinfo(info.infoclass):
         self.runtimeDependencies["libs/python"] = None
         self.buildDependencies["python-modules/hatchling"] = None
         self.buildDependencies["python-modules/hatch-vcs"] = None
+        self.buildDependencies["python-modules/hatch-fancy-pypi-readme"] = None
 
 
 class Package(PipPackageBase):

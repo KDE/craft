@@ -82,6 +82,8 @@ class CraftTitleUpdater(object):
         if self.status:
             self.status.stop()
             self.status = None
+        if self.progress and not CraftCore.settings.ciMode:
+            shells.resetConsoleProgress()
 
     @staticmethod
     def usePackageProgressTitle(packages):

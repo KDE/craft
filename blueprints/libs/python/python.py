@@ -63,7 +63,7 @@ class subinfo(info.infoclass):
 
         self.patchLevel["3.11.7"] = 3
         self.patchLevel["3.11.11"] = 1
-        self.patchLevel["3.14.10"] = 1
+        self.patchLevel["3.14.10"] = 2
 
         self.defaultTarget = "3.14.10"
 
@@ -186,7 +186,11 @@ else:
             if CraftCore.compiler.platform.isMacOS:
                 self.subinfo.options.configure.noLibDir = True
                 self.subinfo.options.configure.staticArgs = Arguments()
-                self.subinfo.options.configure.args += [f"--enable-framework={CraftCore.standardDirs.craftRoot()}/lib"]
+                self.subinfo.options.configure.args += [
+                    f"--enable-framework={CraftCore.standardDirs.craftRoot()}/lib",
+                    "--with-dbmliborder=ndbm",
+                    "py_cv_module__gdbm=n/a",
+                ]
                 self.subinfo.options.install.args += [f"PYTHONAPPSDIR={CraftCore.standardDirs.craftRoot()}"]
 
         def install(self):
