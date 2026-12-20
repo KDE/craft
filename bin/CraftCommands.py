@@ -42,6 +42,7 @@ from CraftCore import CraftCore
 from CraftOS.osutils import OsUtils
 from options import UserOptions
 from Utils import Copy, CraftTimer, GetFiles
+from Utils.CaseInsensitiveDict import CaseInsensitiveDict
 from Utils.CraftTitleUpdater import CraftTitleUpdater
 from Utils.StageLogger import StageLogger
 
@@ -95,9 +96,9 @@ def handlePackage(package, buildAction, directTargets):
                 CraftCore.standardDirs.etcDir() / "PristineCraftenv.json", CraftCore.standardDirs.craftHostRoot() / "etc/PristineCraftenv.json"
             ):
                 return False
-            call_env = os.environ.copy()
+            call_env = CaseInsensitiveDict(os.environ)
             call_env["CRAFT_FORCE_RESET"] = "1"
-            call_env["CRAFTROOT"] = str(CraftCore.standardDirs.craftHostRoot() / "craft")
+            call_env["craftRoot"] = str(CraftCore.standardDirs.craftHostRoot() / "craft")
             if not utils.systemWithoutShell([sys.executable, CraftCore.standardDirs.craftHostRoot() / "craft/bin/craft.py", package], env=call_env):
                 return False
             CraftCore.debug.debug_line()
