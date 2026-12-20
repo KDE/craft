@@ -10,7 +10,7 @@ from Utils.Arguments import Arguments
 
 class subinfo(info.infoclass):
     def registerOptions(self):
-        self.parent.package.categoryInfo.platforms = ~CraftCore.compiler.Platforms.Android
+        self.parent.package.categoryInfo.platforms &= ~CraftCore.compiler.Platforms.Mobile
 
     def setTargets(self):
         self.description = "The zlib compression and decompression library"
