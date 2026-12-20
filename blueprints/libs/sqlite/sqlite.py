@@ -24,11 +24,15 @@
 # SUCH DAMAGE.
 
 import info
+from CraftCore import CraftCore
 from Package.CMakePackageBase import CMakePackageBase
 from Utils import CraftHash
 
 
 class subinfo(info.infoclass):
+    def registerOptions(self):
+        self.parent.package.categoryInfo.platforms &= ~CraftCore.compiler.Platforms.iOS
+
     def setTargets(self):
         self.description = "a library providing a self-contained, serverless, zero-configuration, transactional SQL database engine"
         self.webpage = "https://sqlite.org"
