@@ -143,7 +143,7 @@ class UserOptions(object):
         _register("ignored", False, persist=False, compatible=True)
         _register("buildTests", CraftCore.compiler.platform.isNative, persist=False, compatible=True)
         _register("buildTools", CraftCore.compiler.platform.isNative, persist=False, compatible=True)
-        _register("buildStatic", False, persist=False)
+        _register("buildStatic", CraftCore.compiler.platform.isIOS, persist=False)
 
         _register(
             "buildType",
