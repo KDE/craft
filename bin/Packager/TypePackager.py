@@ -34,6 +34,7 @@ from Packager.AppxPackager import AppxPackager  # noqa: F401
 from Packager.CMakeApkPackager import CMakeApkPackager
 from Packager.CreateArchivePackager import CreateArchivePackager  # noqa: F401
 from Packager.InnoSetupPackager import InnoSetupPackager  # noqa: F401
+from Packager.IPAPackager import IPAPackager
 from Packager.MacDMGPackager import MacDMGPackager
 from Packager.MacPkgPackager import MacPkgPackager  # noqa: F401
 from Packager.NullsoftInstallerPackager import NullsoftInstallerPackager
@@ -65,6 +66,8 @@ class TypePackager(PackagerBase):
                 packager = AppImagePackager
             elif CraftCore.compiler.platform.isAndroid:
                 packager = CMakeApkPackager
+            elif CraftCore.compiler.platform.isIOS:
+                packager = IPAPackager
             else:
                 packager = SevenZipPackager
 

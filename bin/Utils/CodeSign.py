@@ -21,9 +21,12 @@
 # LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
 # OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
 # SUCH DAMAGE.
+import fnmatch
+import hashlib
 import io
 import json
 import os
+import plistlib
 import re
 import secrets
 import shlex
@@ -387,6 +390,75 @@ def signMacApp(appPath: Path):
             # special case, two independent setups of craft might want to sign at the same time and only one keychain can be unlocked at a time
             with _MacSignScope() as scope:
                 return __signMacApp(appPath, scope)
+
+
+def __loadIOSProvisioningProfile(profilePath: Path) -> dict:
+    result = subprocess.run(["security", "cms", "-D", "-i", profilePath], capture_output=True)
+    if result.returncode != 0:
+        CraftCore.log.error(f"Failed to read the provisioning profile {profilePath}: {result.stderr.decode(errors='replace')}")
+        return None
+    return plistlib.loads(result.stdout)
+
+
+def __findIOSSigningIdentity(profile: dict, keychain: str) -> str:
+    fingerprints = {hashlib.sha1(cert).hexdigest().upper() for cert in profile.get("DeveloperCertificates", [])}
+    result = subprocess.run(["security", "find-identity", "-v", "-p", "codesigning", keychain], capture_output=True, text=True)
+    for line in result.stdout.splitlines():
+        match = re.match(r"\s*\d+\)\s+([0-9A-F]{40})\s", line)
+        if match and match.group(1) in fingerprints:
+            return match.group(1)
+    CraftCore.log.error(f"None of the certificates of the provisioning profile {profile.get('Name')} has a signing identity in {keychain}")
+    return None
+
+
+def __signIOSApp(appPath: Path, scope: _MacSignScope) -> bool:
+    profilePath = CraftCore.settings.get("CodeSigning", "IOSProvisioningProfile", "")
+    if not profilePath:
+        CraftCore.log.error("Signing an iOS app requires [CodeSigning]IOSProvisioningProfile")
+        return False
+    profile = __loadIOSProvisioningProfile(Path(profilePath))
+    if not profile:
+        return False
+    identity = __findIOSSigningIdentity(profile, scope.loginKeychain)
+    if not identity:
+        return False
+
+    with (appPath / "Info.plist").open("rb") as info:
+        bundleId = plistlib.load(info)["CFBundleIdentifier"]
+    profileEntitlements = profile["Entitlements"]
+    appId = f"{profile['ApplicationIdentifierPrefix'][0]}.{bundleId}"
+    if not fnmatch.fnmatchcase(appId, profileEntitlements["application-identifier"]):
+        CraftCore.log.error(f"The provisioning profile {profile.get('Name')} ({profileEntitlements['application-identifier']}) does not cover {appId}")
+        return False
+    entitlements = {
+        "application-identifier": appId,
+        "com.apple.developer.team-identifier": profile["TeamIdentifier"][0],
+        "get-task-allow": profileEntitlements.get("get-task-allow", False),
+    }
+
+    CraftCore.log.info(f"Sign {appPath} for {appId} with {profile.get('Name')}")
+    if not utils.copyFile(profilePath, appPath / "embedded.mobileprovision", linkOnly=False):
+        return False
+    signCommand = ["codesign", "--keychain", scope.loginKeychain, "--sign", identity, "--force", "--timestamp=none", "--verbose=99"]
+    for nested in sorted(appPath.glob("Frameworks/*")):
+        if nested.suffix in {".framework", ".dylib"}:
+            if not utils.system(signCommand + [nested]):
+                return False
+    with tempfile.TemporaryDirectory() as tmp:
+        entitlementsFile = Path(tmp) / "entitlements.plist"
+        with entitlementsFile.open("wb") as out:
+            plistlib.dump(entitlements, out)
+        if not utils.system(signCommand + ["--entitlements", entitlementsFile, "--generate-entitlement-der", appPath]):
+            return False
+    return utils.system(["codesign", "--verify", "--strict", "--verbose=2", appPath])
+
+
+def signIOSApp(appPath: Path) -> bool:
+    if not CraftCore.settings.getboolean("CodeSigning", "Enabled", False):
+        return utils.localSignMac([appPath])
+    with StageLogger("SignIOSApp", buffered=True, outputOnFailure=True):
+        with _MacSignScope() as scope:
+            return __signIOSApp(appPath, scope)
 
 
 def __signMacPackage(packagePath: Path, scope: _MacSignScope):

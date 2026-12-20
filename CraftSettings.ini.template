@@ -285,6 +285,11 @@ MacDeveloperId = K Desktop Environment e.V. (5433B4KXM8)
 #MacCertificateInstaller =
 ## If the custom command is not empty it will be used instead of codesign
 #MacCustomSignCommand =
+## iOS code signing
+###################
+## The provisioning profile used to sign iOS apps, its team, entitlements and certificates
+## decide the signing identity from your keychain and the entitlements of the app
+#IOSProvisioningProfile = ~/Library/Developer/Xcode/UserData/Provisioning Profiles/<uuid>.mobileprovision
 
 [Tools]
 ## Craft supports a range of tools, provided by your system, for some of them we have fallbacks.
