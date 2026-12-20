@@ -65,3 +65,21 @@ class TestCompilerSeignature(CraftTestBase.CraftTestBase):
                 CraftCompiler.Platforms.Linux, CraftCompiler.Compiler.GCC, None, CraftCompiler.Architecture.x86_64, CraftCore.compiler.hostSignature
             ).signature,
         )
+        self.assertEqual(
+            CraftCompilerSignature.parseAbi("ios-clang-iphoneos-arm64", CraftCore.compiler.hostSignature).signature,
+            CraftCompilerSignature(
+                CraftCompiler.Platforms.iOS, CraftCompiler.Compiler.CLANG, "iphoneos", CraftCompiler.Architecture.arm64, CraftCore.compiler.hostSignature
+            ).signature,
+        )
+        self.assertEqual(
+            CraftCompilerSignature.parseAbi("ios-clang-iphonesimulator-arm64", CraftCore.compiler.hostSignature).signature,
+            CraftCompilerSignature(
+                CraftCompiler.Platforms.iOS, CraftCompiler.Compiler.CLANG, "iphonesimulator", CraftCompiler.Architecture.arm64, CraftCore.compiler.hostSignature
+            ).signature,
+        )
+        self.assertTrue(CraftCompilerSignature.parseAbi("ios-clang-iphoneos-arm64", CraftCore.compiler.hostSignature).abi.isIPhoneOS)
+        self.assertTrue(CraftCompilerSignature.parseAbi("ios-clang-iphonesimulator-arm64", CraftCore.compiler.hostSignature).abi.isIPhoneSimulator)
+        self.assertEqual(
+            CraftCompilerSignature.parseAbi("ios-clang-arm64", CraftCore.compiler.hostSignature).abi,
+            CraftCompiler.Abi.Other,
+        )

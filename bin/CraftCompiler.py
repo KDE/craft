@@ -550,6 +550,8 @@ class CraftCompiler(object):
         msvc2019 = auto()
         msvc2022 = auto()
         msvc2026 = auto()
+        iphoneos = auto()
+        iphonesimulator = auto()
 
         @property
         def isMSVC2019(self) -> CraftBool:
@@ -562,6 +564,14 @@ class CraftCompiler(object):
         @property
         def isMSVC2026(self) -> CraftBool:
             return CraftBool(self.value & CraftCompiler.Abi.msvc2026)
+
+        @property
+        def isIPhoneOS(self) -> CraftBool:
+            return CraftBool(self.value & CraftCompiler.Abi.iphoneos)
+
+        @property
+        def isIPhoneSimulator(self) -> CraftBool:
+            return CraftBool(self.value & CraftCompiler.Abi.iphonesimulator)
 
     @unique
     class Compiler(CompilerFlags):
@@ -775,12 +785,16 @@ class CraftCompiler(object):
 
     @property
     def appleSdk(self) -> str:
-        return "macosx" if self.platform.isMacOS else "iphonesimulator"
+        if self.platform.isMacOS:
+            return "macosx"
+        return "iphoneos" if self.abi.isIPhoneOS else "iphonesimulator"
 
     @property
     def appleDeploymentFlag(self) -> str:
         if self.platform.isMacOS:
             return f"-mmacosx-version-min={self.macOSDeploymentTarget}"
+        if self.abi.isIPhoneOS:
+            return f"-miphoneos-version-min={self.iOSDeploymentTarget}"
         return f"-mios-simulator-version-min={self.iOSDeploymentTarget}"
 
 

@@ -13,6 +13,7 @@
 ## macos-[clang]-[x86_64, arm64]
 ## freebsd-[gcc, clang]-[x86_32, x86_64]
 ## android-[gcc, clang]-[arm, arm64, x86_32, x86_64]
+## ios-clang-[iphoneos, iphonesimulator]-arm64
 ABI = windows-cl-msvc2019-x86_64
 ## This option specifies which MSVC toolset to use. Leave this commented out for MSVC to pick
 ## the newest available toolset.
