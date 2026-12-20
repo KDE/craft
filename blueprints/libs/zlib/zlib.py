@@ -88,7 +88,10 @@ if CraftCore.compiler.platform.isWindows or CraftCore.compiler.platform.isApple:
     class Package(CMakePackageBase):
         def __init__(self, **kwargs):
             super().__init__(**kwargs)
-            self.subinfo.options.configure.args += [f"-DINSTALL_PKGCONFIG_DIR={CraftCore.standardDirs.craftRoot() / 'lib/pkgconfig'}"]
+            self.subinfo.options.configure.args += [
+                f"-DINSTALL_PKGCONFIG_DIR={CraftCore.standardDirs.craftRoot() / 'lib/pkgconfig'}",
+                f"-DZLIB_BUILD_SHARED={self.subinfo.options.buildStatic.inverted.asOnOff}",
+            ]
 
         def postInstall(self):
             lib = self.imageDir() / "lib"
