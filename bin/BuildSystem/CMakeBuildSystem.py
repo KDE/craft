@@ -75,6 +75,18 @@ class CMakeBuildSystem(BuildSystemBase):
                 # we want to provide everything ourselves
                 "-DCMAKE_IGNORE_PREFIX_PATH=/opt/homebrew/;/usr/local/",
             ]
+        elif CraftCore.compiler.platform.isIOS:
+            qtToolchain = CraftCore.standardDirs.craftRoot() / "lib/cmake/Qt6/qt.toolchain.cmake"
+            if qtToolchain.exists() and not self.package == "libs/qt6/qtbase":
+                options += [f"-DCMAKE_TOOLCHAIN_FILE={OsUtils.toUnixPath(qtToolchain)}"]
+            options += [
+                "-DCMAKE_SYSTEM_NAME=iOS",
+                f"-DCMAKE_OSX_SYSROOT={CraftCore.compiler.appleSdk}",
+                f"-DCMAKE_OSX_ARCHITECTURES={CraftCore.compiler.architecture.key.name.lower()}",
+                f"-DCMAKE_OSX_DEPLOYMENT_TARGET={CraftCore.compiler.iOSDeploymentTarget}",
+                "-DAPPLE_SUPPRESS_X11_WARNING=ON",
+                "-DCMAKE_IGNORE_PREFIX_PATH=/opt/homebrew/;/usr/local/",
+            ]
         elif CraftCore.compiler.platform.isLinux:
             # use the same lib dir on all distributions
             options += ["-DCMAKE_INSTALL_LIBDIR:PATH=lib"]
@@ -145,7 +157,7 @@ class CMakeBuildSystem(BuildSystemBase):
                 if self.buildType() == "Release" or self.buildType() == "MinSizeRel":
                     options += ["-DANDROIDDEPLOYQT_EXTRA_ARGS=--release"]
 
-        if CraftCore.compiler.platform.isWindows or CraftCore.compiler.platform.isMacOS:
+        if CraftCore.compiler.platform.isWindows or CraftCore.compiler.platform.isApple:
             options.append("-DKDE_INSTALL_USE_QT_SYS_PATHS=ON")
 
         if self.subinfo.options.dynamic.buildTools:
