@@ -95,11 +95,13 @@ def handlePackage(package, buildAction, directTargets):
             if not Copy.copyFile(
                 CraftCore.standardDirs.etcDir() / "PristineCraftenv.json", CraftCore.standardDirs.craftHostRoot() / "etc/PristineCraftenv.json"
             ):
+                status = "failed"
                 return False
             call_env = CaseInsensitiveDict(os.environ)
             call_env["CRAFT_FORCE_RESET"] = "1"
             call_env["craftRoot"] = str(CraftCore.standardDirs.craftHostRoot() / "craft")
             if not utils.systemWithoutShell([sys.executable, CraftCore.standardDirs.craftHostRoot() / "craft/bin/craft.py", package], env=call_env):
+                status = "failed"
                 return False
             CraftCore.debug.debug_line()
 
