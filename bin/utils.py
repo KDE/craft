@@ -606,7 +606,7 @@ def notify(title, message, alertClass=None, log=True):
     if log:
         CraftCore.debug.step(f"{title}: {message}")
     default = ""
-    if CraftCore.compiler.platform.isMacOS:
+    if CraftCore.compiler.hostPlatform.isMacOS:
         default = "TerminalNotifier"
     elif CraftCore.compiler.hostPlatform.isLinux:
         default = "NotifySend"
