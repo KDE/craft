@@ -83,7 +83,7 @@ class subinfo(info.infoclass):
         self.runtimeDependencies["virtual/base"] = None
 
 
-if CraftCore.compiler.platform.isWindows or CraftCore.compiler.platform.isMacOS:
+if CraftCore.compiler.platform.isWindows or CraftCore.compiler.platform.isApple:
 
     class Package(CMakePackageBase):
         def __init__(self, **kwargs):
