@@ -818,7 +818,7 @@ def isBinary(fileName: str) -> bool:
         if suffix in {".so", ".dylib"}:
             return True
         else:
-            if CraftCore.compiler.platform.isMacOS or CraftCore.compiler.platform.isApple:
+            if CraftCore.compiler.platform.isApple:
                 signature = MACH_O_64
             elif CraftCore.compiler.platform.isLinux or CraftCore.compiler.platform.isFreeBSD or CraftCore.compiler.platform.isAndroid:
                 signature = ELF
@@ -844,7 +844,7 @@ def isScript(fileName: str):
 
 def getLibraryDeps(path):
     deps = []
-    if CraftCore.compiler.platform.isMacOS:
+    if CraftCore.compiler.platform.isApple:
         # based on https://github.com/qt/qttools/blob/5.11/src/macdeployqt/shared/shared.cpp
         infoRe = re.compile("^\\t(.+) \\(compatibility version (\\d+\\.\\d+\\.\\d+), " + "current version (\\d+\\.\\d+\\.\\d+)\\)$")
         with io.StringIO() as log:
@@ -953,7 +953,7 @@ def filterDirectoryContent(
                         continue
                 if filePath.is_dir(follow_symlinks=False):
                     # handle .app folders and dsym as files
-                    if CraftCore.compiler.platform.isMacOS:
+                    if CraftCore.compiler.platform.isApple:
                         suffixes = {".dsym"}
                         if handleAppBundleAsFile:
                             suffixes.update({".app", ".framework"})
@@ -1113,7 +1113,7 @@ def installShortcut(name: str, path: str, workingDir: str, icon: str, desciption
 
 
 def symFileName(fileName: Path) -> Path:
-    if CraftCore.compiler.platform.isMacOS:
+    if CraftCore.compiler.platform.isApple:
         bundleDir = list(
             filter(
                 lambda x: x.name.endswith(".framework") or x.name.endswith(".app"),
