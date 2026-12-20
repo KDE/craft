@@ -459,7 +459,7 @@ class SetupHelper(object):
                 if out[0] == 0:
                     PKG_CONFIG_PATH.update(collections.OrderedDict.fromkeys(out[1].split(os.path.pathsep)))
         # remove homebrew paths on macOS, and covert the dict to a list
-        PKG_CONFIG_PATH = [key for key in PKG_CONFIG_PATH if not (CraftCore.compiler.platform.isMacOS and key.startswith(("/opt/homebrew", "/usr/local")))]
+        PKG_CONFIG_PATH = [key for key in PKG_CONFIG_PATH if not (CraftCore.compiler.hostPlatform.isMacOS and key.startswith(("/opt/homebrew", "/usr/local")))]
         self.prependEnvVar("PKG_CONFIG_PATH", os.path.pathsep.join(PKG_CONFIG_PATH))
 
         self.prependEnvVar("ACLOCAL_PATH", CraftCore.standardDirs.craftRoot() / "share/aclocal")
