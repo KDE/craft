@@ -51,12 +51,8 @@ class BashShell(object):
                 # Ensure that /usr/include comes before /usr/local/include in the header search path to avoid
                 # pulling in headers from /usr/local/include (e.g. installed by homebrew) that will cause
                 # linker errors later.
-                platform = "macosx" if CraftCore.compiler.platform.isMacOS else "iphonesimulator"
-                sdkPath = CraftCore.cache.getCommandOutput("xcrun", f"--sdk {platform} --show-sdk-path")[1].strip()
-                if CraftCore.compiler.platform.isMacOS:
-                    deploymentFlag = f"-mmacosx-version-min={os.environ['MACOSX_DEPLOYMENT_TARGET']}"
-                else:
-                    deploymentFlag = ""
+                sdkPath = CraftCore.cache.getCommandOutput("xcrun", f"--sdk {CraftCore.compiler.appleSdk} --show-sdk-path")[1].strip()
+                deploymentFlag = CraftCore.compiler.appleDeploymentFlag
                 cflags = f" -isysroot {sdkPath} {deploymentFlag} {cflags} -isystem /usr/include"
                 ldflags = f" -isysroot {sdkPath} {deploymentFlag} {ldflags}"
 

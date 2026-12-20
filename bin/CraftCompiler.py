@@ -769,6 +769,20 @@ class CraftCompiler(object):
     def macOSDeploymentTarget(self) -> CraftVersion:
         return CraftVersion(CraftCore.settings.get("General", "MacDeploymentTarget", "14"))
 
+    @property
+    def iOSDeploymentTarget(self) -> CraftVersion:
+        return CraftVersion(CraftCore.settings.get("General", "IOSDeploymentTarget", "17"))
+
+    @property
+    def appleSdk(self) -> str:
+        return "macosx" if self.platform.isMacOS else "iphonesimulator"
+
+    @property
+    def appleDeploymentFlag(self) -> str:
+        if self.platform.isMacOS:
+            return f"-mmacosx-version-min={self.macOSDeploymentTarget}"
+        return f"-mios-simulator-version-min={self.iOSDeploymentTarget}"
+
 
 if __name__ == "__main__":
     print("Testing Compiler.py")
