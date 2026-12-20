@@ -15,7 +15,7 @@ from Utils.Arguments import Arguments
 
 class subinfo(info.infoclass):
     def registerOptions(self):
-        self.parent.package.categoryInfo.platforms = ~CraftCore.compiler.Platforms.Android
+        self.parent.package.categoryInfo.platforms &= ~CraftCore.compiler.Platforms.Android
         self.options.dynamic.registerOption("withRelocation", True)
 
     def setTargets(self):

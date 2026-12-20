@@ -16,7 +16,7 @@ from Utils import CraftHash
 
 class subinfo(info.infoclass):
     def registerOptions(self):
-        self.parent.package.categoryInfo.platforms = ~CraftCore.compiler.Platforms.Android
+        self.parent.package.categoryInfo.platforms &= ~CraftCore.compiler.Platforms.Android
         # muon currently doesn't set the correct rpath for pkgconf
         # https://github.com/muon-build/muon/issues/135
         self.options.dynamic.setDefault("buildStatic", CraftCore.compiler.platform.isMacOS)

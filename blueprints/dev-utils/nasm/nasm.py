@@ -6,7 +6,7 @@ from Package.BinaryPackageBase import BinaryPackageBase
 
 class subinfo(info.infoclass):
     def registerOptions(self):
-        self.parent.package.categoryInfo.platforms = ~CraftCore.compiler.Platforms.Android
+        self.parent.package.categoryInfo.platforms &= ~CraftCore.compiler.Platforms.Android
 
     def setTargets(self):
         self.description = "This is NASM - the famous Netwide Assembler"
