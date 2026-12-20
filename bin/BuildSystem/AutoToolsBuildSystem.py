@@ -82,7 +82,7 @@ class AutoToolsBuildSystem(BuildSystemBase):
 
         env = {"CLICOLOR_FORCE": None}
         if self.supportsCCACHE:
-            cxx = CraftCore.standardDirs.craftRoot() / "dev-utils/ccache/bin" / Path(os.environ["CXX"]).name
+            cxx = CraftCore.standardDirs.craftHostRoot() / "dev-utils/ccache/bin" / Path(os.environ["CXX"]).name
             if CraftCore.compiler.platform.isWindows and not cxx.suffix:
                 cxx = Path(str(cxx) + CraftCore.compiler.platform.executableSuffix)
             if cxx.exists():
