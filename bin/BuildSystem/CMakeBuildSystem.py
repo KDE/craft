@@ -83,6 +83,7 @@ class CMakeBuildSystem(BuildSystemBase):
                 options += [f"-DCMAKE_TOOLCHAIN_FILE={OsUtils.toUnixPath(qtToolchain)}"]
             options += [
                 "-DCMAKE_SYSTEM_NAME=iOS",
+                f"-DCMAKE_SYSTEM_PROCESSOR={CraftCore.compiler.architecture.key.name.lower()}",
                 f"-DCMAKE_OSX_SYSROOT={CraftCore.compiler.appleSdk}",
                 f"-DCMAKE_OSX_ARCHITECTURES={CraftCore.compiler.architecture.key.name.lower()}",
                 f"-DCMAKE_OSX_DEPLOYMENT_TARGET={CraftCore.compiler.iOSDeploymentTarget}",
