@@ -45,7 +45,7 @@ class AutoToolsBuildSystem(BuildSystemBase):
             host = CraftCore.compiler.architecture if CraftCore.compiler.platform.isMacOS else CraftCore.compiler.hostArchitecture
             self.platform = Arguments(
                 [
-                    f"--build={host.autotoolsArchitecture}-apple-{targetPlatform}{os.uname().release}",
+                    f"--build={host.autotoolsArchitecture}-apple-darwin{os.uname().release}",
                     f"--host={CraftCore.compiler.architecture.autotoolsArchitecture}-apple-{targetPlatform}{version}",
                     f"--target={CraftCore.compiler.architecture.autotoolsArchitecture}-apple-{targetPlatform}{version}",
                 ]

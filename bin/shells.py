@@ -56,7 +56,12 @@ class BashShell(object):
                 cflags = f" -isysroot {sdkPath} {deploymentFlag} {cflags} -isystem /usr/include"
                 ldflags = f" -isysroot {sdkPath} {deploymentFlag} {ldflags}"
 
-                if not CraftCore.compiler.isHostArchitecture:
+                if CraftCore.compiler.isCrossCompiling:
+                    arch = CraftCore.compiler.architecture.key.name.lower()
+                    target = f"-arch {arch} -isysroot {sdkPath} {deploymentFlag}"
+                    self._environment["CC"] = f"{os.environ['CC']} {target}"
+                    self._environment["CXX"] = f"{os.environ['CXX']} {target}"
+                elif not CraftCore.compiler.isHostArchitecture:
                     arch = CraftCore.compiler.architecture.key.name.lower()
                     self._environment["CC"] = f"{os.environ['CC']} -arch {arch}"
                     self._environment["CXX"] = f"{os.environ['CXX']} -arch {arch}"
