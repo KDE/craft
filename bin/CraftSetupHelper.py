@@ -323,7 +323,7 @@ class SetupHelper(object):
             self.prependEnvVar("LDFLAGS", [f"-Wl,-rpath,{craftLibDir}", f"-L{craftLibDir}"], sep=" ")
         self.prependEnvVar(
             "BISON_PKGDATADIR",
-            os.path.join(CraftCore.standardDirs.craftRoot(), "share", "bison"),
+            os.path.join(CraftCore.standardDirs.craftHostRoot(), "share", "bison"),
         )
         self.addEnvVar("M4", CraftCore.standardDirs.craftHostRoot() / "bin/m4")
 
@@ -363,7 +363,7 @@ class SetupHelper(object):
             )
         self.prependEnvVar(
             "BISON_PKGDATADIR",
-            os.path.join(CraftCore.standardDirs.craftRoot(), "share", "bison"),
+            os.path.join(CraftCore.standardDirs.craftHostRoot(), "share", "bison"),
         )
         self.addEnvVar("M4", CraftCore.standardDirs.craftHostRoot() / "bin/m4")
         try:
