@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+import os
 import re
 from pathlib import Path
 
@@ -13,9 +14,6 @@ from Utils.Arguments import Arguments
 
 
 class subinfo(info.infoclass):
-    def registerOptions(self):
-        self.parent.package.categoryInfo.platforms &= ~CraftCore.compiler.Platforms.Android
-
     def setTargets(self):
         self.description = "The zlib compression and decompression library"
         self.webpage = "https://www.zlib.net"
@@ -83,7 +81,7 @@ class subinfo(info.infoclass):
         self.releaseManagerId = 5303
         self.defaultTarget = "1.4"
 
-        if CraftCore.compiler.platform.isIOS:
+        if CraftCore.compiler.platform.isMobile:
             self.targets["sdk"] = ""
             self.defaultTarget = "sdk"
 
@@ -121,7 +119,7 @@ class PackageAutoTools(AutoToolsPackageBase):
         self.platform = ""
 
 
-class PackageAppleSdk(BinaryPackageBase):
+class PackageSdk(BinaryPackageBase):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.subinfo.options.package.disableBinaryCache = True
@@ -132,11 +130,16 @@ class PackageAppleSdk(BinaryPackageBase):
     def unpack(self):
         return True
 
+    def sdkPrefix(self) -> Path:
+        if CraftCore.compiler.platform.isAndroid:
+            return Path(os.environ["ANDROID_NDK"]) / "toolchains/llvm/prebuilt" / os.environ.get("ANDROID_NDK_HOST", "linux-x86_64") / "sysroot/usr"
+        return Path(CraftCore.cache.getCommandOutput("xcrun", f"--sdk {CraftCore.compiler.appleSdk} --show-sdk-path")[1].strip()) / "usr"
+
     def install(self):
-        sdkPath = Path(CraftCore.cache.getCommandOutput("xcrun", f"--sdk {CraftCore.compiler.appleSdk} --show-sdk-path")[1].strip())
-        match = re.search(r'#define ZLIB_VERSION "([^"]+)"', (sdkPath / "usr/include/zlib.h").read_text(encoding="UTF-8", errors="ignore"))
+        prefix = self.sdkPrefix()
+        match = re.search(r'#define ZLIB_VERSION "([^"]+)"', (prefix / "include/zlib.h").read_text(encoding="UTF-8", errors="ignore"))
         if not match:
-            CraftCore.log.error(f"Failed to find the zlib version in {sdkPath}")
+            CraftCore.log.error(f"Failed to find the zlib version in {prefix}")
             return False
         pkgConfigDir = self.installDir() / "lib/pkgconfig"
         if not utils.createDir(pkgConfigDir):
@@ -144,14 +147,14 @@ class PackageAppleSdk(BinaryPackageBase):
         return utils.configureFile(
             self.blueprintDir() / "zlib.pc.in",
             pkgConfigDir / "zlib.pc",
-            {"prefix": (sdkPath / "usr").as_posix(), "VERSION": match.group(1)},
+            {"prefix": prefix.as_posix(), "VERSION": match.group(1)},
             atOnly=True,
         )
 
 
-if CraftCore.compiler.platform.isIOS:
+if CraftCore.compiler.platform.isMobile:
 
-    class Package(PackageAppleSdk):
+    class Package(PackageSdk):
         pass
 
 elif CraftCore.compiler.platform.isWindows or CraftCore.compiler.platform.isApple:
