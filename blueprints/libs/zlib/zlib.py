@@ -1,8 +1,12 @@
 # -*- coding: utf-8 -*-
+import re
+from pathlib import Path
+
 import info
 import utils
 from CraftCore import CraftCore
 from Package.AutoToolsPackageBase import AutoToolsPackageBase
+from Package.BinaryPackageBase import BinaryPackageBase
 from Package.CMakePackageBase import CMakePackageBase
 from Utils import CraftHash
 from Utils.Arguments import Arguments
@@ -10,7 +14,7 @@ from Utils.Arguments import Arguments
 
 class subinfo(info.infoclass):
     def registerOptions(self):
-        self.parent.package.categoryInfo.platforms &= ~CraftCore.compiler.Platforms.Mobile
+        self.parent.package.categoryInfo.platforms &= ~CraftCore.compiler.Platforms.Android
 
     def setTargets(self):
         self.description = "The zlib compression and decompression library"
@@ -79,38 +83,83 @@ class subinfo(info.infoclass):
         self.releaseManagerId = 5303
         self.defaultTarget = "1.4"
 
+        if CraftCore.compiler.platform.isIOS:
+            self.targets["sdk"] = ""
+            self.defaultTarget = "sdk"
+
     def setDependencies(self):
         self.runtimeDependencies["virtual/base"] = None
 
 
-if CraftCore.compiler.platform.isWindows or CraftCore.compiler.platform.isApple:
+class PackageCMake(CMakePackageBase):
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.subinfo.options.configure.args += [
+            f"-DINSTALL_PKGCONFIG_DIR={CraftCore.standardDirs.craftRoot() / 'lib/pkgconfig'}",
+            f"-DZLIB_BUILD_SHARED={self.subinfo.options.buildStatic.inverted.asOnOff}",
+        ]
 
-    class Package(CMakePackageBase):
-        def __init__(self, **kwargs):
-            super().__init__(**kwargs)
-            self.subinfo.options.configure.args += [
-                f"-DINSTALL_PKGCONFIG_DIR={CraftCore.standardDirs.craftRoot() / 'lib/pkgconfig'}",
-                f"-DZLIB_BUILD_SHARED={self.subinfo.options.buildStatic.inverted.asOnOff}",
-            ]
+    def postInstall(self):
+        lib = self.imageDir() / "lib"
+        if CraftCore.compiler.compiler.isMinGW:
+            return utils.copyFile(lib / "libzlib1.dll.a", lib / "libz.dll.a", linkOnly=False)
+        if CraftCore.compiler.platform.isWindows:
+            return utils.copyFile(lib / "zlib1.lib", lib / "zlib.lib", linkOnly=False)
+        return True
 
-        def postInstall(self):
-            lib = self.imageDir() / "lib"
-            if CraftCore.compiler.compiler.isMinGW:
-                return utils.copyFile(lib / "libzlib1.dll.a", lib / "libz.dll.a", linkOnly=False)
-            if CraftCore.compiler.platform.isWindows:
-                return utils.copyFile(lib / "zlib1.lib", lib / "zlib.lib", linkOnly=False)
-            return True
+
+class PackageAutoTools(AutoToolsPackageBase):
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.subinfo.options.configure.autoreconf = False
+        self.subinfo.options.configure.noCacheFile = True
+        if self.subinfo.options.dynamic.buildStatic:
+            self.subinfo.options.configure.staticArgs = Arguments(["--static"])
+        else:
+            self.subinfo.options.configure.staticArgs = Arguments(["--shared"])
+        self.supportsCCACHE = False
+        self.platform = ""
+
+
+class PackageAppleSdk(BinaryPackageBase):
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.subinfo.options.package.disableBinaryCache = True
+
+    def fetch(self):
+        return True
+
+    def unpack(self):
+        return True
+
+    def install(self):
+        sdkPath = Path(CraftCore.cache.getCommandOutput("xcrun", f"--sdk {CraftCore.compiler.appleSdk} --show-sdk-path")[1].strip())
+        match = re.search(r'#define ZLIB_VERSION "([^"]+)"', (sdkPath / "usr/include/zlib.h").read_text(encoding="UTF-8", errors="ignore"))
+        if not match:
+            CraftCore.log.error(f"Failed to find the zlib version in {sdkPath}")
+            return False
+        pkgConfigDir = self.installDir() / "lib/pkgconfig"
+        if not utils.createDir(pkgConfigDir):
+            return False
+        return utils.configureFile(
+            self.blueprintDir() / "zlib.pc.in",
+            pkgConfigDir / "zlib.pc",
+            {"prefix": (sdkPath / "usr").as_posix(), "VERSION": match.group(1)},
+            atOnly=True,
+        )
+
+
+if CraftCore.compiler.platform.isIOS:
+
+    class Package(PackageAppleSdk):
+        pass
+
+elif CraftCore.compiler.platform.isWindows or CraftCore.compiler.platform.isApple:
+
+    class Package(PackageCMake):
+        pass
 
 else:
 
-    class Package(AutoToolsPackageBase):
-        def __init__(self, **kwargs):
-            super().__init__(**kwargs)
-            self.subinfo.options.configure.autoreconf = False
-            self.subinfo.options.configure.noCacheFile = True
-            if self.subinfo.options.dynamic.buildStatic:
-                self.subinfo.options.configure.staticArgs = Arguments(["--static"])
-            else:
-                self.subinfo.options.configure.staticArgs = Arguments(["--shared"])
-            self.supportsCCACHE = False
-            self.platform = ""
+    class Package(PackageAutoTools):
+        pass
