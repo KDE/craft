@@ -89,6 +89,7 @@ class CMakeBuildSystem(BuildSystemBase):
                 f"-DCMAKE_OSX_DEPLOYMENT_TARGET={CraftCore.compiler.iOSDeploymentTarget}",
                 "-DCMAKE_MACOSX_BUNDLE=OFF",
                 "-DAPPLE_SUPPRESS_X11_WARNING=ON",
+                "-DKF_IGNORE_PLATFORM_CHECK=ON",
                 "-DCMAKE_IGNORE_PREFIX_PATH=/opt/homebrew/;/usr/local/",
             ]
         elif CraftCore.compiler.platform.isLinux:
