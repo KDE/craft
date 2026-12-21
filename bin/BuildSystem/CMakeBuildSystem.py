@@ -87,6 +87,7 @@ class CMakeBuildSystem(BuildSystemBase):
                 f"-DCMAKE_OSX_SYSROOT={CraftCore.compiler.appleSdk}",
                 f"-DCMAKE_OSX_ARCHITECTURES={CraftCore.compiler.architecture.key.name.lower()}",
                 f"-DCMAKE_OSX_DEPLOYMENT_TARGET={CraftCore.compiler.iOSDeploymentTarget}",
+                "-DCMAKE_MACOSX_BUNDLE=OFF",
                 "-DAPPLE_SUPPRESS_X11_WARNING=ON",
                 "-DCMAKE_IGNORE_PREFIX_PATH=/opt/homebrew/;/usr/local/",
             ]
