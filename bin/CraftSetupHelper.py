@@ -27,6 +27,7 @@ import collections
 import json
 import os
 import platform
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -331,6 +332,22 @@ class SetupHelper(object):
         fontConfigPath = Path("/etc/fonts")
         self.addEnvVar("FONTCONFIG_PATH", fontConfigPath if fontConfigPath.exists() else CraftCore.standardDirs.craftRoot() / "etc/fonts")
 
+    def _writeAppleSdkPkgConfig(self) -> Path:
+        pcDir = CraftCore.standardDirs.craftRoot() / "etc/sdk-pkgconfig"
+        pcDir.mkdir(parents=True, exist_ok=True)
+        sdkPath = Path(CraftCore.cache.getCommandOutput("xcrun", f"--sdk {CraftCore.compiler.appleSdk} --show-sdk-path")[1].strip())
+        version = "1.2.12"
+        zlibHeader = sdkPath / "usr/include/zlib.h"
+        if zlibHeader.exists():
+            match = re.search(r'#define ZLIB_VERSION "([^"]+)"', zlibHeader.read_text(errors="ignore"))
+            if match:
+                version = match.group(1)
+        content = f"prefix={sdkPath}/usr\nincludedir=${{prefix}}/include\n\nName: zlib\nDescription: zlib compression library\nVersion: {version}\nLibs: -lz\nCflags:\n"
+        pcFile = pcDir / "zlib.pc"
+        if not pcFile.exists() or pcFile.read_text() != content:
+            pcFile.write_text(content)
+        return pcDir
+
     def _setupMac(self):
         # self.prependEnvVar("DYLD_LIBRARY_PATH", os.path.join(CraftCore.standardDirs.craftRoot(), "lib"))
         # we will later replace the hard coded path in BuildSystemBase.internalPostInstall
@@ -450,9 +467,10 @@ class SetupHelper(object):
             self._setupUnix()
 
         if CraftCore.compiler.isCrossCompiling:
-            targetPkgConfigDirs = os.path.pathsep.join(
-                [str(CraftCore.standardDirs.craftRoot() / "lib/pkgconfig"), str(CraftCore.standardDirs.craftRoot() / "share/pkgconfig")]
-            )
+            targetPkgConfigDirs = [str(CraftCore.standardDirs.craftRoot() / "lib/pkgconfig"), str(CraftCore.standardDirs.craftRoot() / "share/pkgconfig")]
+            if CraftCore.compiler.platform.isIOS:
+                targetPkgConfigDirs.append(str(self._writeAppleSdkPkgConfig()))
+            targetPkgConfigDirs = os.path.pathsep.join(targetPkgConfigDirs)
             self.addEnvVar("PKG_CONFIG_LIBDIR", targetPkgConfigDirs)
             self.addEnvVar("PKG_CONFIG_PATH", targetPkgConfigDirs)
         else:
