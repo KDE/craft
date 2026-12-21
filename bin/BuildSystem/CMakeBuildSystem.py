@@ -164,6 +164,8 @@ class CMakeBuildSystem(BuildSystemBase):
 
         if CraftCore.compiler.platform.isWindows or CraftCore.compiler.platform.isApple:
             options.append("-DKDE_INSTALL_USE_QT_SYS_PATHS=ON")
+            if CraftCore.compiler.isCrossCompiling:
+                options += ["-DKDE_INSTALL_QTPLUGINDIR=plugins", "-DKDE_INSTALL_QMLDIR=qml", "-DKDE_INSTALL_QTMETATYPESDIR=metatypes"]
 
         if self.subinfo.options.dynamic.buildTools:
             options += self.subinfo.options.configure.toolsDefine
