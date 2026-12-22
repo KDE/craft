@@ -683,11 +683,11 @@ class ScopedEnv(object):
         self.reset()
 
 
-def configureFile(inFile: str, outFile: str, variables: dict, atOnly: bool = False) -> bool:
+def configureFile(inFile: str | Path, outFile: str | Path, variables: dict, atOnly: bool = False) -> bool:
     """
     Configures the contents of an input file by substituting placeholders with
     corresponding values from a variable dictionary and writes the result to an
-    output file.
+    output file. The output file is not touched if its content is already up to date.
 
     Summary:
     This function modifies the contents of a given input file by replacing
@@ -708,8 +708,8 @@ def configureFile(inFile: str, outFile: str, variables: dict, atOnly: bool = Fal
             in the format `@{PLACEHOLDER}`. Defaults to False.
 
     Returns:
-        bool: True if the configuration process made changes to the input file and
-            wrote to the output file; False if no modifications were needed.
+        bool: True if the output file is configured; False if the input file has no
+            placeholders.
 
     Raises:
         Exception: Raised if a placeholder in the input file does not have a
@@ -746,8 +746,11 @@ def configureFile(inFile: str, outFile: str, variables: dict, atOnly: bool = Fal
             script = script.replace(replaceString, str(val))
         matches = configPatter.findall(script)
 
-    os.makedirs(os.path.dirname(outFile), exist_ok=True)
-    with open(outFile, "wt", encoding="UTF-8") as f:
+    outPath = Path(outFile)
+    if outPath.exists() and outPath.read_bytes() == script.replace("\n", os.linesep).encode("UTF-8"):
+        return True
+    os.makedirs(outPath.parent, exist_ok=True)
+    with open(outPath, "wt", encoding="UTF-8") as f:
         f.write(script)
     return True
 

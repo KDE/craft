@@ -544,6 +544,18 @@ class CraftCompiler(object):
         def executableSuffix(self):
             return ".exe" if self.isWindows else ""
 
+        @property
+        def cmakeSystemName(self) -> str:
+            systems = {
+                CraftCompiler.Platforms.Windows: "Windows",
+                CraftCompiler.Platforms.Linux: "Linux",
+                CraftCompiler.Platforms.MacOS: "Darwin",
+                CraftCompiler.Platforms.FreeBSD: "FreeBSD",
+                CraftCompiler.Platforms.Android: "Android",
+                CraftCompiler.Platforms.iOS: "iOS",
+            }
+            return systems[self.key]
+
     @unique
     class Abi(CompilerFlags):
         Other = auto()
@@ -782,6 +794,19 @@ class CraftCompiler(object):
     @property
     def iOSDeploymentTarget(self) -> CraftVersion:
         return CraftVersion(CraftCore.settings.get("General", "IOSDeploymentTarget", "17"))
+
+    @property
+    def cmakeSystemProcessor(self) -> str:
+        if self.platform.isWindows:
+            processors = {
+                CraftCompiler.Architecture.x86_32: "X86",
+                CraftCompiler.Architecture.x86_64: "AMD64",
+                CraftCompiler.Architecture.arm64: "ARM64",
+            }
+            return processors[self.architecture.key]
+        if self.platform.isApple:
+            return self.architecture.key.name.lower()
+        return self.architecture.autotoolsArchitecture
 
     @property
     def appleSdk(self) -> str:

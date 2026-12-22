@@ -342,3 +342,20 @@ class TestIsCrossCompiling(CraftTestBase.CraftTestBase):
             with self.subTest(host=host, target=target):
                 self._setTarget(target, host)
                 self.assertEqual(SetupHelper._vcvarsArchitecture(CraftCore.compiler.architecture), expected)
+
+    def test_cmakeSystem(self):
+        for host, target, name, processor in [
+            ("windows-cl-msvc2022-x86_64", "windows-cl-msvc2022-x86_32", "Windows", "X86"),
+            ("windows-cl-msvc2022-x86_64", "windows-cl-msvc2022-x86_64", "Windows", "AMD64"),
+            ("windows-cl-msvc2022-x86_64", "windows-cl-msvc2022-arm64", "Windows", "ARM64"),
+            ("macos-clang-arm64", "macos-clang-arm64", "Darwin", "arm64"),
+            ("macos-clang-arm64", "macos-clang-x86_64", "Darwin", "x86_64"),
+            ("macos-clang-arm64", "ios-clang-iphoneos-arm64", "iOS", "arm64"),
+            ("linux-gcc-x86_64", "linux-gcc-arm64", "Linux", "aarch64"),
+            ("linux-gcc-x86_64", "freebsd-clang-x86_64", "FreeBSD", "x86_64"),
+            ("linux-gcc-x86_64", "android-clang-arm64", "Android", "aarch64"),
+        ]:
+            with self.subTest(host=host, target=target):
+                self._setTarget(target, host)
+                self.assertEqual(CraftCore.compiler.platform.cmakeSystemName, name)
+                self.assertEqual(CraftCore.compiler.cmakeSystemProcessor, processor)

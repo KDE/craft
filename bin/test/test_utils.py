@@ -180,6 +180,20 @@ class UtilsTest(CraftTestBase.CraftTestBase):
             self.assertEqual(overlaps, [])
             self.assertTrue(utils.runPerHardLinkGroup(lambda path: True, paths))
 
+    def test_configureFile(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            template = Path(tmp) / "test.in"
+            out = Path(tmp) / "out/test"
+            template.write_text("a=@A@\nb=@B@\n", encoding="utf-8")
+            self.assertTrue(utils.configureFile(template, out, {"A": "ä", "B": 1}, atOnly=True))
+            self.assertEqual(out.read_text(encoding="utf-8"), "a=ä\nb=1\n")
+            os.utime(out, (1, 1))
+            self.assertTrue(utils.configureFile(template, out, {"A": "ä", "B": 1}, atOnly=True))
+            self.assertEqual(out.stat().st_mtime, 1)
+            self.assertTrue(utils.configureFile(template, out, {"A": "ä", "B": 2}, atOnly=True))
+            self.assertNotEqual(out.stat().st_mtime, 1)
+            self.assertEqual(out.read_text(encoding="utf-8"), "a=ä\nb=2\n")
+
 
 if __name__ == "__main__":
     unittest.main()

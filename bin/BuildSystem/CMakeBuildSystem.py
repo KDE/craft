@@ -6,6 +6,7 @@
 """@package provides cmake build system"""
 
 import os
+import sys
 from pathlib import Path
 
 import utils
@@ -14,6 +15,7 @@ from BuildSystem.BuildSystemBase import BuildSystemBase
 from CraftCore import CraftCore
 from CraftOS.osutils import OsUtils
 from Utils.Arguments import Arguments
+from Utils.CraftBool import CraftBool
 from Utils.PostInstallRoutines import PostInstallRoutines
 
 
@@ -24,6 +26,42 @@ class CMakeBuildSystem(BuildSystemBase):
         """constructor. configureOptions are added to the configure command line and makeOptions are added to the make command line"""
         BuildSystemBase.__init__(self, package, "cmake")
         self.supportsNinja = True
+
+    def __toolchain(self) -> str:
+        """return base toolchain file, chain loading the ECM or Qt toolchain where applicable"""
+        compiler = CraftCore.compiler
+        craftRoot = CraftCore.standardDirs.craftRoot()
+        hostRoot = CraftCore.standardDirs.craftHostRoot()
+        python = hostRoot / f"bin/python3{compiler.hostPlatform.executableSuffix}"
+        kfVersion = CraftCore.settings.get("General", "KFHostToolingVersion", "5")
+        ecmToolchain = craftRoot / "share/ECM/toolchain/Android.cmake"
+        if not ecmToolchain.exists():
+            nativeToolingRoot = Path(CraftCore.settings.get("General", f"KF{kfVersion}HostToolingRoot", "/opt/nativetooling"))
+            ecmToolchain = nativeToolingRoot / "share/ECM/toolchain/Android.cmake"
+        useQtToolchain = kfVersion == "6" if compiler.platform.isAndroid else compiler.isCrossCompiling
+        toolchain = CraftCore.standardDirs.etcDir() / "toolchain.cmake"
+        utils.configureFile(
+            CraftCore.standardDirs.craftBin() / "data/cmake/toolchain.cmake.in",
+            toolchain,
+            {
+                "PYTHON": (python if python.exists() else Path(sys.executable)).as_posix(),
+                "CRAFT_ROOT": craftRoot.as_posix(),
+                "CRAFT_HOST_ROOT": hostRoot.as_posix(),
+                "IS_APPLE": compiler.platform.isApple.asOnOff,
+                "IS_IOS": compiler.platform.isIOS.asOnOff,
+                "IS_ANDROID": compiler.platform.isAndroid.asOnOff,
+                "IS_CROSS_COMPILING": compiler.isCrossCompiling.asOnOff,
+                "APPLE_ARCHITECTURE": compiler.architecture.key.name.lower(),
+                "APPLE_SDK": compiler.appleSdk,
+                "IOS_DEPLOYMENT_TARGET": compiler.iOSDeploymentTarget,
+                "ECM_TOOLCHAIN": ecmToolchain.as_posix(),
+                "SYSTEM_NAME": compiler.platform.cmakeSystemName,
+                "SYSTEM_PROCESSOR": compiler.cmakeSystemProcessor if compiler.isCrossCompiling and not compiler.platform.isAndroid else "",
+                "USE_QT_TOOLCHAIN": CraftBool(useQtToolchain).asOnOff,
+            },
+            atOnly=True,
+        )
+        return toolchain.as_posix()
 
     def __makeFileGenerator(self):
         """return cmake related make file generator"""
@@ -51,8 +89,9 @@ class CMakeBuildSystem(BuildSystemBase):
             f"-DCMAKE_REQUIRED_INCLUDES={craftRoot}/include",
             f"-DCMAKE_C_STANDARD_INCLUDE_DIRECTORIES={craftRoot}/include",
             "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
+            f"-DCMAKE_TOOLCHAIN_FILE={self.__toolchain()}",
         ]
-        if not CraftCore.compiler.platform.isNative:
+        if CraftCore.compiler.platform.isAndroid:
             options += [f"-DCMAKE_FIND_ROOT_PATH={craftRoot}"]
 
         if self.buildType() is not None:
@@ -68,73 +107,33 @@ class CMakeBuildSystem(BuildSystemBase):
         if CraftCore.compiler.platform.isWindows:
             # people use InstallRequiredSystemLibraries.cmake wrong and unconditionally install the
             # msvc crt...
-            options += ["-DCMAKE_INSTALL_SYSTEM_RUNTIME_LIBS_SKIP=ON", f"-DCMAKE_SYSTEM_PROCESSOR={CraftCore.compiler.architecture.key.name}"]
+            options += ["-DCMAKE_INSTALL_SYSTEM_RUNTIME_LIBS_SKIP=ON"]
         elif CraftCore.compiler.platform.isMacOS:
             options += [
                 f"-DKDE_INSTALL_BUNDLEDIR={OsUtils.toUnixPath(CraftCore.standardDirs.craftRoot())}/Applications/KDE",
                 "-DAPPLE_SUPPRESS_X11_WARNING=ON",
-                f"-DCMAKE_OSX_ARCHITECTURES={CraftCore.compiler.architecture.key.name.lower()}",
-                # we want to provide everything ourselves
-                "-DCMAKE_IGNORE_PREFIX_PATH=/opt/homebrew/;/usr/local/",
             ]
         elif CraftCore.compiler.platform.isIOS:
-            qtToolchain = CraftCore.standardDirs.craftRoot() / "lib/cmake/Qt6/qt.toolchain.cmake"
-            if qtToolchain.exists() and not self.package == "libs/qt6/qtbase":
-                options += [f"-DCMAKE_TOOLCHAIN_FILE={OsUtils.toUnixPath(qtToolchain)}"]
-            options += [
-                "-DCMAKE_SYSTEM_NAME=iOS",
-                f"-DCMAKE_SYSTEM_PROCESSOR={CraftCore.compiler.architecture.key.name.lower()}",
-                f"-DCMAKE_OSX_SYSROOT={CraftCore.compiler.appleSdk}",
-                f"-DCMAKE_OSX_ARCHITECTURES={CraftCore.compiler.architecture.key.name.lower()}",
-                f"-DCMAKE_OSX_DEPLOYMENT_TARGET={CraftCore.compiler.iOSDeploymentTarget}",
-                "-DCMAKE_MACOSX_BUNDLE=OFF",
-                "-DAPPLE_SUPPRESS_X11_WARNING=ON",
-                "-DKF_IGNORE_PLATFORM_CHECK=ON",
-                "-DCMAKE_IGNORE_PREFIX_PATH=/opt/homebrew/;/usr/local/",
-            ]
+            options += ["-DAPPLE_SUPPRESS_X11_WARNING=ON"]
         elif CraftCore.compiler.platform.isLinux:
             # use the same lib dir on all distributions
             options += ["-DCMAKE_INSTALL_LIBDIR:PATH=lib"]
         elif CraftCore.compiler.platform.isAndroid:
             kfVersion = CraftCore.settings.get("General", "KFHostToolingVersion", "5")
-            nativeToolingRoot = CraftCore.settings.get("General", f"KF{kfVersion}HostToolingRoot", "/opt/nativetooling")
-
-            # prefer the toolchain file ECM installed, fall back to the one in the host tools
-            ecmToolchain = os.path.join(OsUtils.toUnixPath(CraftCore.standardDirs.craftRoot()), "share/ECM/toolchain/Android.cmake")
-            if not os.path.exists(ecmToolchain):
-                ecmToolchain = os.path.join(nativeToolingRoot, "share/ECM/toolchain/Android.cmake")
-
             if kfVersion == "5":
                 nativeToolingCMake = CraftCore.settings.get(
                     "General",
                     "KF5HostToolingCMakePath",
                     "/opt/nativetooling/lib/x86_64-linux-gnu/cmake/",
                 )
-                options += [
-                    f"-DCMAKE_TOOLCHAIN_FILE={ecmToolchain}",
-                    f"-DKF5_HOST_TOOLING={nativeToolingCMake}",
-                ]
+                options += [f"-DKF5_HOST_TOOLING={nativeToolingCMake}"]
             elif kfVersion == "6":
                 nativeToolingCMake = CraftCore.settings.get(
                     "General",
                     "KF6HostToolingCMakePath",
                     "/opt/nativetooling6/lib/x86_64-linux-gnu/cmake/",
                 )
-                qtToolchainPath = os.path.join(OsUtils.toUnixPath(CraftCore.standardDirs.craftRoot()), "lib/cmake/Qt6/qt.toolchain.cmake")
-                # Exclude qtbase here so we don't try to build it with its own toolchain file in subsequent builds,
-                # that wont work, instead we want to use the same setup as in its initial build in a clean environment.
-                if os.path.exists(qtToolchainPath) and not self.package == "libs/qt6/qtbase":
-                    options += [
-                        f"-DCMAKE_TOOLCHAIN_FILE={qtToolchainPath}",
-                        f"-DQT_CHAINLOAD_TOOLCHAIN_FILE={ecmToolchain}",
-                        f"-DKF6_HOST_TOOLING={nativeToolingCMake}",
-                    ]
-                else:
-                    # the ECM toolchain file still works standalone, if we don't have Qt's own toolchain file yet
-                    options += [
-                        f"-DCMAKE_TOOLCHAIN_FILE={ecmToolchain}",
-                        f"-DKF6_HOST_TOOLING={nativeToolingCMake}",
-                    ]
+                options += [f"-DKF6_HOST_TOOLING={nativeToolingCMake}"]
 
             additionalFindRoots = ";".join(
                 filter(
