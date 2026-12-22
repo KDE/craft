@@ -640,9 +640,34 @@ def levenshtein(s1, s2):
     return previous_row[-1]
 
 
+def _shimArchitectureArgs(architecture) -> Optional[list[str]]:
+    compiler = CraftCore.compiler
+    if architecture is None or compiler.platform.isMacOS:
+        return []
+    kshimgenArchitecture = compiler.hostArchitecture if compiler.isCrossCompiling else compiler.architecture
+    if architecture.key == kshimgenArchitecture.key:
+        return []
+    name = architecture.key.name
+    kshimgen = CraftCore.cache.findApplication("kshimgen")
+    if not kshimgen:
+        CraftCore.log.error("Failed to find kshimgen")
+        return None
+    # kshimgen <= 0.6.1 ignores --arch and creates a shim for the wrong architecture
+    # don't use the persistent CraftCache, kshimgen might have been updated since
+    result = subprocess.run([kshimgen, "-h"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="backslashreplace")
+    if "--arch" not in result.stdout:
+        CraftCore.log.error(f"{kshimgen} is too old to create shims for {name}")
+        return None
+    return ["--arch", name]
+
+
 # kw is forwareded to system
 # keepArgv0 controls whether the kshimgen will be called with the --keep-argv0 flag to emulate symlinks
-def createShim(shim, target, args=None, guiApp=False, useAbsolutePath=False, keepArgv0=False, env=None, **kw) -> bool:
+# architecture is the CraftCompiler.Architecture of the shim, by default the architecture of kshimgen is used
+def createShim(shim, target, args=None, guiApp=False, useAbsolutePath=False, keepArgv0=False, env=None, architecture=None, **kw) -> bool:
+    architectureArgs = _shimArchitectureArgs(architecture)
+    if architectureArgs is None:
+        return False
     if not useAbsolutePath and os.path.isabs(target):
         target = os.path.relpath(target, os.path.dirname(shim))
     createDir(os.path.dirname(shim))
@@ -653,8 +678,8 @@ def createShim(shim, target, args=None, guiApp=False, useAbsolutePath=False, kee
         args = []
     elif isinstance(args, str):
         CraftCore.log.error("Please pass args as list[str]")
-        return system(f"kshimgen --create {shim} {target} -- {args}")
-    command = ["kshimgen", "--create", shim, target]
+        return system(f"kshimgen --create {shim} {target} {' '.join(architectureArgs)} -- {args}")
+    command = ["kshimgen", "--create", shim, target] + architectureArgs
     if CraftCore.compiler.platform.isWindows and guiApp:
         command.append("--gui")
     if keepArgv0:

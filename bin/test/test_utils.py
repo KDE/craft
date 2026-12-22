@@ -4,9 +4,11 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import CraftTestBase
 import utils
+from CraftCompiler import CraftCompiler
 from CraftCore import CraftCore
 from Utils import CloneFile, Copy
 
@@ -193,6 +195,47 @@ class UtilsTest(CraftTestBase.CraftTestBase):
             self.assertTrue(utils.configureFile(template, out, {"A": "ä", "B": 2}, atOnly=True))
             self.assertNotEqual(out.stat().st_mtime, 1)
             self.assertEqual(out.read_text(encoding="utf-8"), "a=ä\nb=2\n")
+
+    def _createShim(self, architecture, helpText="--arch arch"):
+        with tempfile.TemporaryDirectory() as tmp:
+            shim = Path(tmp) / "shim"
+            shim.write_text("old", encoding="utf-8")
+            with (
+                mock.patch.object(CraftCore.cache, "findApplication", return_value=Path("kshimgen")),
+                mock.patch.object(utils.subprocess, "run", return_value=mock.Mock(stdout=helpText)) as run,
+                mock.patch.object(utils, "system", return_value=True) as system,
+            ):
+                result = utils.createShim(shim, "target", architecture=architecture)
+            return result, run.called, system.call_args.args[0] if system.called else None, shim.exists()
+
+    def _foreignArchitecture(self):
+        if CraftCore.compiler.platform.isMacOS:
+            self.skipTest("The shims are universal binaries")
+        architectures = CraftCompiler.Architecture
+        used = {CraftCore.compiler.architecture.key, CraftCore.compiler.hostArchitecture.key}
+        return next(a for a in (architectures.arm64, architectures.x86_64, architectures.x86_32) if a.key not in used)
+
+    def test_createShimDefaultArchitecture(self):
+        compiler = CraftCore.compiler
+        native = compiler.hostArchitecture if compiler.isCrossCompiling else compiler.architecture
+        for architecture in (None, native):
+            result, helpCalled, command, _ = self._createShim(architecture, helpText="")
+            self.assertTrue(result)
+            self.assertFalse(helpCalled)
+            self.assertNotIn("--arch", command)
+
+    def test_createShimForeignArchitecture(self):
+        architecture = self._foreignArchitecture()
+        result, _, command, _ = self._createShim(architecture)
+        self.assertTrue(result)
+        self.assertEqual(command[command.index("--arch") + 1], architecture.name)
+        self.assertLess(command.index("--arch"), command.index("--"))
+
+    def test_createShimForeignArchitectureUnsupported(self):
+        result, _, command, shimExists = self._createShim(self._foreignArchitecture(), helpText="--keep-argv0")
+        self.assertFalse(result)
+        self.assertIsNone(command)
+        self.assertTrue(shimExists)
 
 
 if __name__ == "__main__":
