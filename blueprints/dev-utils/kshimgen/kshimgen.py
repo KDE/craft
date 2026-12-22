@@ -51,6 +51,8 @@ else:
             super().__init__(**kwargs)
             if CraftCore.compiler.platform.isMacOS:
                 self.subinfo.options.configure.args += ["-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"]
+            else:
+                self.subinfo.options.configure.args += ["-DKSHIM_EXTRA_ARCHITECTURES=auto"]
 
         def configure(self):
             cmakePath = CraftCore.standardDirs.craftRoot() / "dev-utils/cmake-base"
