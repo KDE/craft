@@ -26,7 +26,7 @@ class subinfo(info.infoclass):
                 self.targets[ver] = f"https://download.kde.org/stable/kshim/kshim-{ver}.tar.xz"
                 self.targetDigestUrls[ver] = f"https://download.kde.org/stable/kshim/kshim-{ver}.tar.xz.sha256"
                 self.targetInstSrc[ver] = f"kshim-{ver}"
-        self.defaultTarget = "0.6.1"
+        self.defaultTarget = "master"
 
     if not CraftCore.compiler.platform.isAndroid:
 
