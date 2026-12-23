@@ -45,7 +45,7 @@ class Package(CMakePackageBase):
             # CMake support has been added upstream and hopefully we can drop it all together ones version 1.1 is out
             linkSource = self.imageDir() / "bin" / f"bzip2{CraftCore.compiler.platform.executableSuffix}"
             linkTarget = self.imageDir() / "bin" / f"bunzip2{CraftCore.compiler.platform.executableSuffix}"
-            if not utils.createShim(linkTarget, linkSource, keepArgv0=True):
+            if not utils.createShim(linkTarget, linkSource, keepArgv0=True, architecture=CraftCore.compiler.architecture):
                 return False
         bzname = "bz2"
         if self.buildType() == "Debug" and CraftCore.compiler.compiler.isMSVC:

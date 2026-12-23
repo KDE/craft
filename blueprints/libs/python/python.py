@@ -141,7 +141,9 @@ if CraftCore.compiler.compiler.isMSVC:
                 if not utils.copyFile(self.sourceDir() / f"PCbuild/{arch}/{p}{debugSuffix}.exe", self.imageDir() / f"bin/{p}{debugSuffix}.exe"):
                     return False
                 if self.buildType() == "Debug":
-                    if not utils.createShim(self.imageDir() / f"bin/{p}.exe", self.imageDir() / f"bin/{p}{debugSuffix}.exe"):
+                    if not utils.createShim(
+                        self.imageDir() / f"bin/{p}.exe", self.imageDir() / f"bin/{p}{debugSuffix}.exe", architecture=CraftCore.compiler.architecture
+                    ):
                         return False
             if not self._globCopy(self.sourceDir() / f"PCbuild/{arch}", self.imageDir() / "bin", ["*.dll"]):
                 return False
@@ -158,7 +160,9 @@ if CraftCore.compiler.compiler.isMSVC:
                 return False
 
             # Install python3 too. This is a similar mechanism as "python-is-python3" on debian
-            if not utils.createShim(self.imageDir() / "bin/python3.exe", self.imageDir() / f"bin/python{debugSuffix}.exe"):
+            if not utils.createShim(
+                self.imageDir() / "bin/python3.exe", self.imageDir() / f"bin/python{debugSuffix}.exe", architecture=CraftCore.compiler.architecture
+            ):
                 return False
 
             return True
@@ -232,6 +236,7 @@ else:
             if not utils.createShim(
                 self.installDir() / f"bin/python{CraftCore.compiler.platform.executableSuffix}",
                 self.installDir() / f"bin/python3{CraftCore.compiler.platform.executableSuffix}",
+                architecture=CraftCore.compiler.architecture,
             ):
                 return False
 

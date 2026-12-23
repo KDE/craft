@@ -76,4 +76,8 @@ class Package(MesonPackageBase):
         return super().installPrefix()
 
     def postInstall(self):
-        return utils.createShim(self.installDir() / "bin/pkg-config", self.installDir() / f"bin/pkgconf{CraftCore.compiler.platform.executableSuffix}")
+        return utils.createShim(
+            self.installDir() / "bin/pkg-config",
+            self.installDir() / f"bin/pkgconf{CraftCore.compiler.platform.executableSuffix}",
+            architecture=CraftCore.compiler.architecture,
+        )
