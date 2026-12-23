@@ -40,3 +40,14 @@ class Package(AutoToolsPackageBase):
             self.subinfo.options.configure.args += ["--disable-tests"]
         if CraftCore.compiler.platform.isWindows:
             self.subinfo.options.configure.args += ["--disable-namespacing"]
+
+    def unpack(self):
+        if not super().unpack():
+            return False
+        if CraftCore.compiler.compiler.isMSVC and CraftCore.compiler.architecture.isArm64:
+            # cvtres assumes x64 if no machine type is specified
+            for name in ["Makefile.am", "Makefile.in"]:
+                makefile = self.sourceDir() / "lib" / name
+                content = makefile.read_text(encoding="utf-8")
+                makefile.write_text(content.replace("cvtres -out:", "cvtres -machine:ARM64 -out:"), encoding="utf-8", newline="\n")
+        return True
