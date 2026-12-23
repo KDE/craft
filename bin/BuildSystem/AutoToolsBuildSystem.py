@@ -27,6 +27,13 @@ class AutoToolsBuildSystem(BuildSystemBase):
             and CraftCore.compiler.architecture.isX86_32
         ):
             self.platform = Arguments(["--host=i686-pc-linux-gnu"])
+        elif CraftCore.compiler.platform.isLinux and CraftCore.compiler.isCrossCompiling:
+            self.platform = Arguments(
+                [
+                    f"--build={CraftCore.compiler.hostArchitecture.autotoolsArchitecture}-linux-gnu",
+                    f"--host={CraftCore.compiler.architecture.autotoolsArchitecture}-linux-gnu",
+                ]
+            )
         elif CraftCore.compiler.platform.isWindows:
             self.platform = Arguments(
                 [
