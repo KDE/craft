@@ -19,6 +19,9 @@ class PipPackageBase(PackageBase, MultiSource, PipBuildSystem, TypePackager):
         PipBuildSystem.__init__(self, **kwargs)
         TypePackager.__init__(self, **kwargs)
         self.subinfo.options.qmerge.allowOverwrite = False
+        if self.subinfo.options.isActive("libs/python"):
+            # pip is run with the python of the target
+            self.package.categoryInfo.architecture &= CraftCore.compiler.Architecture.Native
 
     def fetch(self):
         if self._sourceClass:
