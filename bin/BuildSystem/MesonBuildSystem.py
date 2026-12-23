@@ -161,6 +161,12 @@ class MesonBuildSystem(BuildSystemBase):
                 "PKG_CONFIG_LINE": self._pkgConfigLine(),
                 "ARCHITECTURE": CraftCore.compiler.architecture.autotoolsArchitecture,
             }
+        elif CraftCore.compiler.compiler.isMSVC and CraftCore.compiler.isCrossCompiling and CraftCore.compiler.architecture.isArm64:
+            template = "windows.ini.in"
+            variables = {
+                "PKG_CONFIG_LINE": self._pkgConfigLine(),
+                "ARCHITECTURE": "aarch64",
+            }
         else:
             return []
 

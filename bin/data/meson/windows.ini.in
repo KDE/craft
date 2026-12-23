@@ -1,0 +1,15 @@
+[binaries]
+c = 'cl'
+cpp = 'cl'
+ar = 'lib'
+windres = 'rc'
+@PKG_CONFIG_LINE@
+
+[properties]
+needs_exe_wrapper = true
+
+[host_machine]
+system = 'windows'
+cpu_family = '@ARCHITECTURE@'
+cpu = '@ARCHITECTURE@'
+endian = 'little'
