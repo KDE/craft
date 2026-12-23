@@ -1183,8 +1183,8 @@ def strip(fileName: Path, destFileName: Optional[Path] = None, sign: bool = True
             objcopy = os.path.join(toolchain_path, "llvm-objcopy")
             strip = os.path.join(toolchain_path, "llvm-strip")
         else:
-            objcopy = "objcopy"
-            strip = "strip"
+            objcopy = os.environ.get("OBJCOPY", "objcopy")
+            strip = os.environ.get("STRIP", "strip")
         if not (
             system([objcopy, "--only-keep-debug", fileName, destFileName])
             and system([strip, "--strip-debug", "--strip-unneeded", fileName])
