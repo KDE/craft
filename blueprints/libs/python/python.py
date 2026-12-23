@@ -183,6 +183,12 @@ else:
                 # if needed we can still call python3 -m ensurepip
                 "--with-ensurepip=no",
             ]
+            if CraftCore.compiler.platform.isLinux and CraftCore.compiler.isCrossCompiling:
+                self.subinfo.options.configure.args += [
+                    f"--with-build-python={CraftCore.standardDirs.craftHostRoot()}/bin/python3",
+                    "ac_cv_file__dev_ptmx=yes",
+                    "ac_cv_file__dev_ptc=no",
+                ]
             if CraftCore.compiler.platform.isMacOS:
                 self.subinfo.options.configure.noLibDir = True
                 self.subinfo.options.configure.staticArgs = Arguments()
