@@ -190,6 +190,28 @@ class MesonBuildSystem(BuildSystemBase):
                         endian = 'little'
                     """)
             args = ["--cross-file", craftCrossFilePath]
+        elif CraftCore.compiler.platform.isLinux and CraftCore.compiler.isCrossCompiling and not CraftCore.compiler.architecture.isX86_32:
+            arch = CraftCore.compiler.architecture.autotoolsArchitecture
+            pkgConfig = CraftCore.cache.findApplication("pkg-config")
+            pkgConfigLine = f"pkg-config = {str(pkgConfig)!r}" if pkgConfig else ""
+            config = textwrap.dedent(f"""
+                        [binaries]
+                        c = {os.environ["CC"]!r}
+                        cpp = {os.environ["CXX"]!r}
+                        ar = {os.environ.get("AR", "ar")!r}
+                        strip = {os.environ.get("STRIP", "strip")!r}
+                        {pkgConfigLine}
+
+                        [properties]
+                        needs_exe_wrapper = true
+
+                        [host_machine]
+                        system = 'linux'
+                        cpu_family = {arch!r}
+                        cpu = {arch!r}
+                        endian = 'little'
+                    """)
+            args = ["--cross-file", craftCrossFilePath]
         if config:
             with craftCrossFilePath.open("wt", encoding="UTF-8") as f:
                 f.write(config)
