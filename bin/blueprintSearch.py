@@ -75,6 +75,8 @@ class SeachPackage(object):
             else:
                 optionTexts.append(Text.assemble((key, "cyan"), "=", str(current)))
 
+        descriptions = [Text.assemble((key, "cyan"), ": ", option.description) for key, option in sorted(registered.items()) if option.description]
+
         buildTarget = None if package.isCategory() else package.subinfo.buildTarget
         versions = Text(", ").join(Text(v, style="bold green" if v == buildTarget else "") for v in self.availableVersions.split(", ") if v)
 
@@ -98,6 +100,8 @@ class SeachPackage(object):
         grid.add_row("Available", versions or value(None))
         grid.add_row()
         grid.add_row("Options", Columns(optionTexts, padding=(0, 2)))
+        if descriptions:
+            grid.add_row("", Text("\n").join(descriptions))
         return Panel(grid, title=Text(package.path, style="bold cyan"), title_align="left", border_style="blue")
 
     def __str__(self):

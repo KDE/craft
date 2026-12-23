@@ -26,10 +26,36 @@ from Utils.CraftBool import CraftBool
 
 
 class RegisteredOption(object):
-    def __init__(self, value, compatible):
+    def __init__(self, value, compatible, typeName: str = None, description: str = "", values: list[str] = None):
         self.value = value
         # whether or not this change breaks binary cache compatibility
         self.compatible = compatible
+        self.typeName = typeName
+        self.description = description
+        self.values = values
+
+    @property
+    def expected(self) -> str:
+        return {"bool": "True or False", "int": "a number", "string": "a text", "enum": f"one of {', '.join(self.values or [])}"}[self.typeName]
+
+    def convert(self, value):
+        """
+        Strictly converts value to the declared type
+        """
+        if self.typeName == "bool":
+            if isinstance(value, (bool, CraftBool)):
+                return CraftBool(value)
+            state = configparser.ConfigParser.BOOLEAN_STATES.get(str(value).lower())
+            if state is not None:
+                return CraftBool(state)
+        elif self.typeName == "int":
+            try:
+                return int(value)
+            except ValueError:
+                pass
+        elif self.typeName == "string" or value in self.values:
+            return str(value)
+        raise ValueError(f"{value!r} is not valid, expected {self.expected}.\n{self.description}")
 
     def __str__(self):
         if callable(self.value):
@@ -131,7 +157,7 @@ class UserOptions(object):
         self._package = package
 
         _register = self.registerOption
-        _convert = self._convert
+        _convert = self._convertOption
 
         # cachability is handled by the version comparison
         _register("version", str, persist=False, compatible=True)
@@ -159,7 +185,7 @@ class UserOptions(object):
             _registered = UserOptions.instance().registeredOptions[package.path]
             for key, value in settings[package.path].items():
                 if key in _registered:
-                    value = _convert(_registered[key].value, value)
+                    value = _convert(_registered[key], value)
                 setattr(self, key, value)
 
     def dump(self) -> collections.OrderedDict:
@@ -224,6 +250,9 @@ class UserOptions(object):
             option = UserOptions(package)
             _instance.cachedOptions[packagePath] = option
         return option
+
+    def _convertOption(self, option: RegisteredOption, value):
+        return option.convert(value) if option.typeName else self._convert(option.value, value)
 
     def _convert(self, valA, valB):
         """
@@ -308,7 +337,14 @@ class UserOptions(object):
             if not settings.keys():
                 del _instance.settings[self._package.path]
         else:
-            value = self._convert(_instance.registeredOptions[package.path][key].value, value)
+            option = _instance.registeredOptions[package.path][key]
+            try:
+                value = self._convertOption(option, value)
+            except ValueError as e:
+                if not option.typeName:
+                    raise
+                CraftCore.log.error(f"Failed to set [{package}]{key}: {e}")
+                return False
             if persist:
                 if hasattr(value, "toSetting"):
                     settings[key] = value.toSetting()
@@ -317,7 +353,9 @@ class UserOptions(object):
             setattr(self, key, value)
         return True
 
-    def registerOption(self, key: str, default, persist: bool = True, compatible: bool = False) -> bool:
+    def registerOption(
+        self, key: str, default, persist: bool = True, compatible: bool = False, typeName: str = None, description: str = "", values: list[str] = None
+    ) -> bool:
         """
         register an option
          key
@@ -326,6 +364,8 @@ class UserOptions(object):
          the default value
          if default is a type, it will be used to convert manual set values, without an actual value the attribute will be None
          if default is a value, the attribute will return it
+        typeName, description, values
+         the declared type (bool, string, int, enum), values that don't match it are rejected
         """
         _instance = UserOptions.instance()
         package = self._package
@@ -339,7 +379,7 @@ class UserOptions(object):
             return False
         if isinstance(default, bool):
             default = CraftBool(default)
-        _instance.registeredOptions[package.path][key] = RegisteredOption(default, compatible)
+        _instance.registeredOptions[package.path][key] = option = RegisteredOption(default, compatible, typeName, description, values)
         if persist:
             settings = _instance.initPackage(self)
             if key and key not in settings:
@@ -353,10 +393,10 @@ class UserOptions(object):
                     # convert type
                     old = getattr(self, key)
                     try:
-                        new = self._convert(default, old)
+                        new = self._convertOption(option, old)
                     except Exception as e:
                         raise BlueprintException(
-                            f"Found an invalid option in BlueprintSettings.ini,\n[{self._package}]\n{key}={old}", self._package, exception=e
+                            f"Found an invalid option in BlueprintSettings.ini,\n[{self._package}]\n{key}={old}\n{e}", self._package, exception=e
                         )
                     # print(key, type(old), old, type(new), new)
                     setattr(self, key, new)
@@ -403,10 +443,13 @@ class UserOptions(object):
         if _packagePath in _instance.packageOptions and name in _instance.packageOptions[_packagePath]:
             if _packagePath not in _instance.registeredOptions or name not in _instance.registeredOptions[_packagePath]:
                 raise BlueprintException(f"Package {_package} has no registered option {name}", _package)
-            out = self._convert(
-                _instance.registeredOptions[_packagePath][name].value,
-                _instance.packageOptions[_packagePath][name],
-            )
+            option = _instance.registeredOptions[_packagePath][name]
+            try:
+                out = self._convertOption(option, _instance.packageOptions[_packagePath][name])
+            except ValueError as e:
+                if not option.typeName:
+                    raise
+                raise BlueprintException(f"Invalid value for option {name}: {e}", _package, exception=e)
         elif member is not None:
             # value is not overwritten by comand line options
             return member
