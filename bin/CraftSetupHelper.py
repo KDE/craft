@@ -560,6 +560,12 @@ class SetupHelper(object):
                 self.addEnvVar("CC", "gcc -m32")
                 self.addEnvVar("CXX", "g++ -m32")
                 self.addEnvVar("AS", "gcc -c -m32")
+            elif CraftCore.compiler.platform.isLinux and CraftCore.compiler.isCrossCompiling:
+                prefix = f"{CraftCore.compiler.architecture.autotoolsArchitecture}-linux-gnu"
+                self.addDefaultEnvVar("CC", f"{prefix}-gcc")
+                self.addDefaultEnvVar("CXX", f"{prefix}-g++")
+                for tool in ["ar", "nm", "objcopy", "ranlib", "strip"]:
+                    self.addDefaultEnvVar(tool.upper(), f"{prefix}-{tool}")
             else:
                 self.addDefaultEnvVar("CC", "gcc")
                 self.addDefaultEnvVar("CXX", "g++")
