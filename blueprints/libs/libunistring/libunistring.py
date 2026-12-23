@@ -8,6 +8,10 @@ from Utils import CraftHash
 
 
 class subinfo(info.infoclass):
+    def registerOptions(self):
+        if CraftCore.compiler.compiler.isMSVC and CraftCore.compiler.architecture.isArm64:
+            self.options.dynamic.setDefault("buildTests", False)
+
     def setTargets(self):
         self.webpage = "https://www.gnu.org/software/libunistring/"
         self.releaseManagerId = 1747
