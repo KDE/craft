@@ -340,7 +340,7 @@ def setUp(args):
 
     shortPath, installShortCut = windowsSetup()
 
-    venvPackages = []
+    venvPackages = ["pyyaml"]
     if CraftBootstrap.promptForChoice(
         "Do you want to enable the support for colored logs and status display",
         [("Yes", True), ("No", False)],

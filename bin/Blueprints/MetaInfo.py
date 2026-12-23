@@ -22,8 +22,6 @@
 # OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
 # SUCH DAMAGE.
 
-import os
-
 from VersionInfo import VersionInfo
 
 
@@ -37,8 +35,8 @@ class MetaInfo(object):
     def _versionInfo(self):
         if not hasattr(self, "__versionInfo"):
             if self.__package.isCategory():
-                path = os.path.join(self.__package.filePath, "version.ini")
-                if os.path.exists(path):
+                path = VersionInfo.findVersionFile(self.__package.filePath)
+                if path:
                     self.__versionInfo = VersionInfo(package=self.__package, fileName=path)
                 else:
                     self.__versionInfo = None

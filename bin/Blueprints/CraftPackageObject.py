@@ -29,6 +29,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import utils
+from Blueprints.BlueprintYaml import BlueprintYamlException
 from CraftCore import CraftCore
 from CraftStandardDirs import CraftStandardDirs
 from Utils.CraftBool import CraftBool
@@ -146,6 +147,7 @@ class CraftPackageObject(object):
         self.filePath = ""
         self.children = {}
         self.source = None
+        self.yamlSource = None
         self._pattern = None
         self.categoryInfo = None  # type: CategoryPackageObject
         self._version = None
@@ -233,6 +235,7 @@ class CraftPackageObject(object):
         if not package.categoryInfo:
             package.categoryInfo = CategoryPackageObject(blueprintRoot, path)
 
+        yamlSource = None
         for f in os.listdir(path):
             fPath = os.path.abspath(os.path.join(path, f))
             if os.path.isdir(fPath):
@@ -261,6 +264,24 @@ class CraftPackageObject(object):
                         package,
                     )
                 package.source = fPath
+                CraftPackageObject._allLeaves[package.path] = package
+            elif path != blueprintRoot and not f.startswith("."):
+                if f == f"{package.name}.yaml":
+                    raise BlueprintException(f"{fPath} must be named {package.name}.yml", package)
+                elif f.endswith(".yml") and f != "version.yml":
+                    if f != f"{package.name}.yml":
+                        raise BlueprintException(
+                            f"Recipes must match the name of the directory: {fPath}",
+                            package,
+                        )
+                    yamlSource = fPath
+
+        if yamlSource:
+            if package.source and Path(package.source).parent != Path(yamlSource).parent:
+                raise BlueprintException(f"Multiple blueprints for {package.path}: {package.source} and {yamlSource}", package)
+            package.yamlSource = yamlSource
+            if not package.source:
+                package.source = yamlSource
                 CraftPackageObject._allLeaves[package.path] = package
 
         if path != blueprintRoot:
@@ -352,17 +373,25 @@ class CraftPackageObject(object):
             CraftCore.log.debug(f"module to import: {self.source} {self.path}")
             modulename = os.path.splitext(os.path.basename(self.source))[0].replace(".", "_")
             try:
-                spec = importlib.util.spec_from_file_location(modulename, self.source)
-                self._Module = importlib.util.module_from_spec(spec)
-                spec.loader.exec_module(self._Module)
+                self._Module = None
+                if self.source != self.yamlSource:
+                    spec = importlib.util.spec_from_file_location(modulename, self.source)
+                    self._Module = importlib.util.module_from_spec(spec)
+                    spec.loader.exec_module(self._Module)
+                if self.yamlSource:
+                    from Blueprints import YamlInfo
+
+                    self._Module = YamlInfo.createModule(self, self.yamlSource, self._Module)
             except Exception as e:
-                raise BlueprintException(f"Failed to load file {self.source}", self, e)
+                raise BlueprintException(str(e) if isinstance(e, BlueprintYamlException) else f"Failed to load file {self.source}", self, e)
             if self._Module is not None:
                 if hasattr(self._Module, "Package"):
                     try:
                         pack = self._Module.Package(package=self)
+                        if self.yamlSource:
+                            pack.subinfo.applyBuildOptions()
                     except Exception as e:
-                        raise BlueprintException(f"Failed to load package {self.source}", self, e)
+                        raise BlueprintException(str(e) if isinstance(e, BlueprintYamlException) else f"Failed to load package {self.source}", self, e)
                     # poor mans inheritance check
                     if self.children and "VirtualPackageBase" not in [x.__name__ for x in pack.__class__.__bases__]:
                         raise BlueprintException(

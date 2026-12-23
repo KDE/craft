@@ -24,6 +24,7 @@
 
 import argparse
 import collections
+import importlib.util
 import json
 import os
 import platform
@@ -52,6 +53,12 @@ def log(msg, critical=False):
 if sys.version_info[0:3] < MIN_PY_VERSION:
     log(
         "Error: Python too old!\n" "Craft needs at least Python Version %s.%s.%s\n" "Please install it and adapt your CraftSettings.ini" % MIN_PY_VERSION,
+        critical=True,
+    )
+
+if not importlib.util.find_spec("yaml"):
+    log(
+        f"Error: Craft needs the Python module PyYAML.\nPlease install it for {sys.executable}, for example with:\n{sys.executable} -m pip install pyyaml",
         critical=True,
     )
 

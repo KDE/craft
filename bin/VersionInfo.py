@@ -23,12 +23,15 @@
 # SUCH DAMAGE.
 
 import configparser
+import copy
 import os
 import re
 from pathlib import Path
 
+from Blueprints import BlueprintYaml
 from Blueprints.CraftPackageObject import BlueprintException, CraftPackageObject
 from CraftCore import CraftCore
+from Utils import CraftHash
 
 
 class VersionInfo(object):
@@ -41,6 +44,7 @@ class VersionInfo(object):
             self.branches = []
             self.tarballs = []
             self.info = {}
+            self.yamlData = None
 
     def __init__(self, subinfo=None, fileName=None, package=None):
         self.subinfo = subinfo
@@ -63,12 +67,11 @@ class VersionInfo(object):
                 while True:
                     if filePath in CraftPackageObject.rootDirectories():
                         raise BlueprintException(
-                            "setDefaultValues() called without providing a version.ini",
+                            "setDefaultValues() called without providing a version.yml or version.ini",
                             self.package,
                         )
-                    ini = filePath / "version.ini"
-                    if ini.exists():
-                        self._fileName = ini
+                    self._fileName = VersionInfo.findVersionFile(filePath)
+                    if self._fileName:
                         break
                     filePath = filePath.parent
             if not self._fileName:
@@ -78,6 +81,16 @@ class VersionInfo(object):
                     self._data = VersionInfo._VERSION_INFOS[self._fileName]
                 else:
                     self._data = VersionInfo.VersionInfoData()
+                    if Path(self._fileName).suffix == ".yml":
+                        yamlData = BlueprintYaml.VersionData.fromFile(self._fileName, self.package.blueprintRoot or Path(self._fileName).parent)
+                        self._data.yamlData = yamlData
+                        self._data.tags = yamlData.tags
+                        self._data.branches = yamlData.branches
+                        self._data.tarballs = yamlData.tarballs
+                        if yamlData.default:
+                            self._data.info["defaulttarget"] = yamlData.default
+                        VersionInfo._VERSION_INFOS[self._fileName] = self._data
+                        return self._data
                     VersionInfo._VERSION_INFOS[self._fileName] = self._data
                     config = configparser.ConfigParser()
                     config.read(self._fileName)
@@ -92,6 +105,16 @@ class VersionInfo(object):
 
                     CraftCore.log.debug(f"Found a version info for {self.package} in {self._fileName}")
         return self._data
+
+    @staticmethod
+    def findVersionFile(path: Path) -> Path | None:
+        yml = Path(path) / BlueprintYaml.VERSION_FILE
+        ini = Path(path) / "version.ini"
+        if yml.exists():
+            if ini.exists():
+                raise BlueprintYaml.BlueprintYamlException(yml, "", f"{ini} exists too, remove one of them")
+            return yml
+        return ini if ini.exists() else None
 
     @property
     def _include(self):
@@ -172,7 +195,7 @@ class VersionInfo(object):
         patchLevel=None,
     ):
         r"""
-        Set svn and tarball targets based on the settings in the next version.ini
+        Set svn and tarball targets based on the settings in the next version.yml or version.ini
         Parameters may contain ${} Variables which then will be replaces.
         Available variables:
         ${PACKAGE_NAME} : The name of the package
@@ -183,6 +206,13 @@ class VersionInfo(object):
             ${VERSION_PATCH_LEVEL} : The the third part of ${VERSION}
 
         """
+        if self.data.yamlData:
+            yamlData = copy.deepcopy(self.data.yamlData)
+            overrides = {"url": tarballUrl, "digestUrl": tarballDigestUrl, "srcDir": tarballInstallSrc, "git": gitUrl, "packageName": packageName}
+            yamlData.overrideSource({k: v for k, v in overrides.items() if v is not None})
+            self.setTargetsFromYaml(yamlData, patchLevel)
+            return
+
         if self._include:
             self._include.setDefaultValues(
                 tarballUrl,
@@ -240,3 +270,53 @@ class VersionInfo(object):
         defaultTarget = self.defaultTarget()
         if defaultTarget:
             self.subinfo.defaultTarget = defaultTarget
+
+    def setTargetsFromYaml(self, data: BlueprintYaml.VersionData, patchLevel=None):
+        subinfo = self.subinfo
+        name = data.source.get("packageName", self.package.name)
+
+        def replace(value: str, ver: str) -> str:
+            try:
+                return self._replaceVar(value, ver, name)
+            except KeyError as e:
+                raise BlueprintException(f"Unknown placeholder {e} in {value!r} for version {ver}", self.package) from e
+
+        for ver, entry in data.versions.items():
+            values = {**data.source, **entry["group"], **entry["own"]}
+            if "url" not in values:
+                raise BlueprintException(f"No url defined for version {ver}", self.package)
+            subinfo.targets[ver] = replace(values["url"], ver)
+            for key, target in {
+                "digestUrl": subinfo.targetDigestUrls,
+                "srcDir": subinfo.targetInstSrc,
+                "configurePath": subinfo.targetConfigurePath,
+                "installPath": subinfo.targetInstallPath,
+            }.items():
+                if key in values:
+                    target[ver] = replace(values[key], ver)
+            if "digest" in values:
+                algorithm, digest = values["digest"].split(":", 1)
+                subinfo.targetDigests[ver] = ([digest], CraftHash.HashAlgorithm[algorithm.upper()])
+                subinfo.targetDigestUrls.pop(ver, None)
+
+        git = data.source.get("git")
+        if isinstance(git, dict):
+            for branch, url in git.items():
+                subinfo.svnTargets[branch] = replace(url, branch)
+        elif git and "branches" in data.source:
+            for branch in data.branches:
+                subinfo.svnTargets[branch] = f"{replace(git, branch)}|{branch}|"
+        elif git:
+            subinfo.svnTargets["master"] = replace(git, "master")
+        if isinstance(git, str):
+            for tag in data.tags:
+                subinfo.svnTargets[tag] = f"{replace(git, tag)}||{tag}"
+            if "gitMovedFrom" in data.source:
+                for target in data.tags + data.branches:
+                    subinfo.targetUpdatedRepoUrl[target] = (replace(data.source["gitMovedFrom"], target), replace(git, target))
+
+        if patchLevel:
+            for target in [*data.versions, *data.branches, *data.tags]:
+                subinfo.patchLevel[target] = patchLevel
+        if data.default:
+            subinfo.defaultTarget = data.default

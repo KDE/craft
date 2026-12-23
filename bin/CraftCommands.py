@@ -36,6 +36,7 @@ from typing import Optional
 
 import CraftBase
 import utils
+import yaml
 from Blueprints.CraftDependencyPackage import CraftDependencyPackage, DependencyType
 from Blueprints.CraftPackageObject import BlueprintNotFoundException, CraftPackageObject
 from CraftCore import CraftCore
@@ -208,17 +209,11 @@ def setOption(packageNames: list[str], option: str) -> bool:
 def addBlueprintsRepository(url: str) -> bool:
     templateDir = os.path.join(CraftCore.standardDirs.craftBin(), "..", "internal_blueprints")
     with tempfile.TemporaryDirectory() as tmp:
-        iniPath = os.path.join(tmp, "version.ini")
-        parser = configparser.ConfigParser()
-        parser.read(iniPath)
-        parser.add_section("General")
-        parser["General"]["branches"] = "master"
-        parser["General"]["defaulttarget"] = "master"
-        parser["General"]["gitUrl"] = url
-        with open(iniPath, "wt", encoding="UTF-8") as out:
-            parser.write(out)
+        versionFile = os.path.join(tmp, "version.yml")
+        with open(versionFile, "wt", encoding="UTF-8") as out:
+            yaml.safe_dump({"schema": 1, "source": {"git": url, "branches": ["master"]}, "default": "master"}, out)
         CraftCore.settings.set("Blueprints", "Locations", templateDir)
-        CraftCore.settings.set("InternalTemp", "add-bluprints-template.ini", iniPath)
+        CraftCore.settings.set("InternalTemp", "add-bluprints-template.ini", versionFile)
         pkg = CraftPackageObject.get("add-bluprints-template")
         if pkg._instance:
             # reset the pkg to pick up the values
