@@ -1,0 +1,21 @@
+[constants]
+android_ndk = '@TOOLCHAIN_PATH@/'
+toolchain = '@TOOLCHAIN@'
+compiler = '@COMPILER@'
+abiversion = '@API_LEVEL@'
+
+[binaries]
+c = android_ndk + compiler + abiversion + '-clang'
+cpp = android_ndk + compiler + abiversion + '-clang++'
+ar = android_ndk + 'llvm-ar'
+ld = android_ndk + 'lld'
+objcopy = android_ndk + 'llvm-objcopy'
+strip = android_ndk + 'llvm-strip'
+pkgconfig = '/usr/bin/pkg-config'
+
+[host_machine]
+system = 'linux'
+cpu_family = '@ARCHITECTURE@'
+# according to meson, this value is meaningless (https://github.com/mesonbuild/meson/issues/7037#issuecomment-620137436)
+cpu = '@ARCHITECTURE@'
+endian = 'little'

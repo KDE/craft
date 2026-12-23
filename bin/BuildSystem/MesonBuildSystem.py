@@ -22,7 +22,6 @@
 # SUCH DAMAGE.
 
 import os
-import textwrap
 
 import utils
 from BuildSystem.BuildSystemBase import BuildSystemBase
@@ -89,10 +88,13 @@ class MesonBuildSystem(BuildSystemBase):
             ]
         )
 
+    def _pkgConfigLine(self) -> str:
+        pkgConfig = CraftCore.cache.findApplication("pkg-config")
+        return f"pkg-config = {str(pkgConfig)!r}" if pkgConfig else ""
+
     def craftCrossFile(self):
-        craftCrossFilePath = CraftStandardDirs.craftRoot() / "etc/craft-cross-file.txt"
-        args = []
-        config = ""
+        craftCrossFilePath = CraftCore.standardDirs.etcDir() / "craft-cross-file.txt"
+        option = "--cross-file"
 
         if CraftCore.compiler.platform.isAndroid:
             if CraftCore.compiler.architecture.isArm64:
@@ -108,42 +110,24 @@ class MesonBuildSystem(BuildSystemBase):
                 toolchain = f"{CraftCore.compiler.architecture.androidArchitecture}-linux-android"
                 compiler = f"{CraftCore.compiler.architecture.androidArchitecture}-linux-android"
 
-            toolchain_path = os.path.join(os.environ["ANDROID_NDK"], "toolchains/llvm/prebuilt", os.environ.get("ANDROID_NDK_HOST", "linux-x86_64"), "bin")
-
-            config = (
-                "[constants]\n"
-                f"android_ndk = '{toolchain_path}/'\n"
-                f"toolchain = '{toolchain}'\n"
-                f"compiler = '{compiler}'\n"
-                f"abiversion = '{CraftCore.compiler.androidApiLevel()}'\n"
-                "[binaries]\n"
-                "c = android_ndk + compiler + abiversion + '-clang'\n"
-                "cpp = android_ndk + compiler + abiversion + '-clang++'\n"
-                "ar = android_ndk + 'llvm-ar'\n"
-                "ld = android_ndk + 'lld'\n"
-                "objcopy = android_ndk + 'llvm-objcopy'\n"
-                "strip = android_ndk + 'llvm-strip'\n"
-                "pkgconfig = '/usr/bin/pkg-config'\n"
-                "[host_machine]\n"
-                "system = 'linux'\n"
-                f"cpu_family = '{CraftCore.compiler.architecture.androidArchitecture}'\n"
-                f"cpu = '{CraftCore.compiler.architecture.androidArchitecture}'\n"  # according to meson, this value is meaningless (https://github.com/mesonbuild/meson/issues/7037#issuecomment-620137436)
-                "endian = 'little'\n"
-            )
-            args = ["--cross-file", craftCrossFilePath]
+            template = "android.ini.in"
+            variables = {
+                "TOOLCHAIN_PATH": os.path.join(
+                    os.environ["ANDROID_NDK"], "toolchains/llvm/prebuilt", os.environ.get("ANDROID_NDK_HOST", "linux-x86_64"), "bin"
+                ),
+                "TOOLCHAIN": toolchain,
+                "COMPILER": compiler,
+                "API_LEVEL": CraftCore.compiler.androidApiLevel(),
+                "ARCHITECTURE": CraftCore.compiler.architecture.androidArchitecture,
+            }
         elif CraftCore.compiler.platform.isMacOS:
             # based on https://github.com/mesonbuild/meson-python/blob/main/mesonpy/__init__.py#L687
-            arch = CraftCore.compiler.architecture.key.name.lower()
-            config = textwrap.dedent(f"""
-                        [binaries]
-                        c = ['cc', '-arch', {arch!r}]
-                        cpp = ['c++', '-arch', {arch!r}]
-                        objc = ['cc', '-arch', {arch!r}]
-                        objcpp = ['c++', '-arch', {arch!r}]
-                    """)
+            template = "macos.ini.in"
+            variables = {"ARCHITECTURE": CraftCore.compiler.architecture.key.name.lower()}
             # muon applies native files to the build machine only, the host machine needs a cross file
             isMuon = os.path.basename(str(self._meson[0])).startswith("muon")
-            args = ["--cross-file" if isMuon else "--native-file", craftCrossFilePath]
+            if not isMuon:
+                option = "--native-file"
         elif CraftCore.compiler.platform.isIOS:
             sdk = CraftCore.compiler.appleSdk
 
@@ -153,70 +137,35 @@ class MesonBuildSystem(BuildSystemBase):
             arch = CraftCore.compiler.architecture.key.name.lower()
             root = CraftStandardDirs.craftRoot()
             flags = ["-arch", arch, "-isysroot", xcrun("--show-sdk-path"), CraftCore.compiler.appleDeploymentFlag]
-            compileArgs = flags + [f"-I{root / 'include'}"]
-            linkArgs = flags + [f"-L{root / 'lib'}"]
-            pkgConfig = CraftCore.cache.findApplication("pkg-config")
-            pkgConfigLine = f"pkg-config = {str(pkgConfig)!r}" if pkgConfig else ""
-            config = textwrap.dedent(f"""
-                        [binaries]
-                        c = {xcrun("-f", "clang")!r}
-                        cpp = {xcrun("-f", "clang++")!r}
-                        objc = {xcrun("-f", "clang")!r}
-                        objcpp = {xcrun("-f", "clang++")!r}
-                        ar = {xcrun("-f", "ar")!r}
-                        strip = {xcrun("-f", "strip")!r}
-                        {pkgConfigLine}
-
-                        [built-in options]
-                        c_args = {compileArgs!r}
-                        cpp_args = {compileArgs!r}
-                        objc_args = {compileArgs!r}
-                        objcpp_args = {compileArgs!r}
-                        c_link_args = {linkArgs!r}
-                        cpp_link_args = {linkArgs!r}
-                        objc_link_args = {linkArgs!r}
-                        objcpp_link_args = {linkArgs!r}
-                        pkg_config_path = {str(root / 'lib/pkgconfig')!r}
-
-                        [properties]
-                        needs_exe_wrapper = true
-
-                        [host_machine]
-                        system = 'darwin'
-                        subsystem = {'ios-simulator' if sdk == 'iphonesimulator' else 'ios'!r}
-                        kernel = 'xnu'
-                        cpu_family = {'aarch64' if CraftCore.compiler.architecture.isArm64 else arch!r}
-                        cpu = {arch!r}
-                        endian = 'little'
-                    """)
-            args = ["--cross-file", craftCrossFilePath]
+            template = "ios.ini.in"
+            variables = {
+                "CC": xcrun("-f", "clang"),
+                "CXX": xcrun("-f", "clang++"),
+                "AR": xcrun("-f", "ar"),
+                "STRIP": xcrun("-f", "strip"),
+                "PKG_CONFIG_LINE": self._pkgConfigLine(),
+                "COMPILE_ARGS": flags + [f"-I{root / 'include'}"],
+                "LINK_ARGS": flags + [f"-L{root / 'lib'}"],
+                "CRAFT_ROOT": root.as_posix(),
+                "SUBSYSTEM": "ios-simulator" if sdk == "iphonesimulator" else "ios",
+                "CPU_FAMILY": "aarch64" if CraftCore.compiler.architecture.isArm64 else arch,
+                "ARCHITECTURE": arch,
+            }
         elif CraftCore.compiler.platform.isLinux and CraftCore.compiler.isCrossCompiling and not CraftCore.compiler.architecture.isX86_32:
-            arch = CraftCore.compiler.architecture.autotoolsArchitecture
-            pkgConfig = CraftCore.cache.findApplication("pkg-config")
-            pkgConfigLine = f"pkg-config = {str(pkgConfig)!r}" if pkgConfig else ""
-            config = textwrap.dedent(f"""
-                        [binaries]
-                        c = {os.environ["CC"]!r}
-                        cpp = {os.environ["CXX"]!r}
-                        ar = {os.environ.get("AR", "ar")!r}
-                        strip = {os.environ.get("STRIP", "strip")!r}
-                        {pkgConfigLine}
+            template = "linux.ini.in"
+            variables = {
+                "CC": os.environ["CC"],
+                "CXX": os.environ["CXX"],
+                "AR": os.environ.get("AR", "ar"),
+                "STRIP": os.environ.get("STRIP", "strip"),
+                "PKG_CONFIG_LINE": self._pkgConfigLine(),
+                "ARCHITECTURE": CraftCore.compiler.architecture.autotoolsArchitecture,
+            }
+        else:
+            return []
 
-                        [properties]
-                        needs_exe_wrapper = true
-
-                        [host_machine]
-                        system = 'linux'
-                        cpu_family = {arch!r}
-                        cpu = {arch!r}
-                        endian = 'little'
-                    """)
-            args = ["--cross-file", craftCrossFilePath]
-        if config:
-            with craftCrossFilePath.open("wt", encoding="UTF-8") as f:
-                f.write(config)
-
-        return args
+        utils.configureFile(CraftCore.standardDirs.craftBin() / "data/meson" / template, craftCrossFilePath, variables, atOnly=True)
+        return [option, craftCrossFilePath]
 
     def configure(self, defines=""):
         with utils.ScopedEnv(self._env()):

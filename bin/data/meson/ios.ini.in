@@ -1,0 +1,30 @@
+[binaries]
+c = '@CC@'
+cpp = '@CXX@'
+objc = '@CC@'
+objcpp = '@CXX@'
+ar = '@AR@'
+strip = '@STRIP@'
+@PKG_CONFIG_LINE@
+
+[built-in options]
+c_args = @COMPILE_ARGS@
+cpp_args = @COMPILE_ARGS@
+objc_args = @COMPILE_ARGS@
+objcpp_args = @COMPILE_ARGS@
+c_link_args = @LINK_ARGS@
+cpp_link_args = @LINK_ARGS@
+objc_link_args = @LINK_ARGS@
+objcpp_link_args = @LINK_ARGS@
+pkg_config_path = '@CRAFT_ROOT@/lib/pkgconfig'
+
+[properties]
+needs_exe_wrapper = true
+
+[host_machine]
+system = 'darwin'
+subsystem = '@SUBSYSTEM@'
+kernel = 'xnu'
+cpu_family = '@CPU_FAMILY@'
+cpu = '@ARCHITECTURE@'
+endian = 'little'

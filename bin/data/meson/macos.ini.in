@@ -1,0 +1,5 @@
+[binaries]
+c = ['cc', '-arch', '@ARCHITECTURE@']
+cpp = ['c++', '-arch', '@ARCHITECTURE@']
+objc = ['cc', '-arch', '@ARCHITECTURE@']
+objcpp = ['c++', '-arch', '@ARCHITECTURE@']
