@@ -188,6 +188,9 @@ class PackageMSys(AutoToolsPackageBase):
         if CraftCore.compiler.compiler.isGCC and not CraftCore.compiler.isHostArchitecture and CraftCore.compiler.architecture.isX86_32:
             self.subinfo.options.configure.args += ["linux-x86"]
             self.subinfo.options.configure.projectFile = "Configure"
+        if CraftCore.compiler.platform.isLinux and CraftCore.compiler.isCrossCompiling and CraftCore.compiler.architecture.isArm64:
+            self.subinfo.options.configure.args += ["linux-aarch64"]
+            self.subinfo.options.configure.projectFile = "Configure"
         if CraftCore.compiler.platform.isMacOS and not CraftCore.compiler.isHostArchitecture:
             self.subinfo.options.configure.args += [f"darwin64-{CraftCore.compiler.architecture.key.name.lower()}"]
 
