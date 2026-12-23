@@ -453,7 +453,10 @@ class SetupHelper(object):
             targetPkgConfigDirs = os.path.pathsep.join(
                 [str(CraftCore.standardDirs.craftRoot() / "lib/pkgconfig"), str(CraftCore.standardDirs.craftRoot() / "share/pkgconfig")]
             )
-            self.addEnvVar("PKG_CONFIG_LIBDIR", targetPkgConfigDirs)
+            systemPkgConfigDirs = []
+            if CraftCore.compiler.platform.isLinux:
+                systemPkgConfigDirs = [f"/usr/lib/{CraftCore.compiler.architecture.autotoolsArchitecture}-linux-gnu/pkgconfig", "/usr/share/pkgconfig"]
+            self.addEnvVar("PKG_CONFIG_LIBDIR", os.path.pathsep.join([targetPkgConfigDirs] + systemPkgConfigDirs))
             self.addEnvVar("PKG_CONFIG_PATH", targetPkgConfigDirs)
         else:
             PKG_CONFIG_PATH = collections.OrderedDict.fromkeys([os.path.join(CraftCore.standardDirs.craftRoot(), "lib", "pkgconfig")])
