@@ -888,7 +888,7 @@ def getLibraryDeps(path):
 
 
 def getRpath(path: Path):
-    patchElf = CraftCore.standardDirs.craftRoot() / "dev-utils/bin/patchelf"
+    patchElf = CraftCore.standardDirs.craftHostRoot() / "dev-utils/bin/patchelf"
     with io.StringIO() as log:
         if not system([patchElf, "--print-rpath", path], stdout=log, stderr=subprocess.STDOUT, logCommand=False):
             if str(path).endswith(".cpp.o"):
@@ -937,7 +937,7 @@ def runPerHardLinkGroup(func, paths) -> bool:
 
 
 def updateRpath(path: Path, oldRpath: set, newRpath: set):
-    patchElf = CraftCore.standardDirs.craftRoot() / "dev-utils/bin/patchelf"
+    patchElf = CraftCore.standardDirs.craftHostRoot() / "dev-utils/bin/patchelf"
     if newRpath != oldRpath:
         CraftCore.log.debug(f"Updating rpath for {path}: {oldRpath} -> {newRpath}")
         if not system([patchElf, "--set-rpath", ":".join(newRpath), path], logCommand=False):

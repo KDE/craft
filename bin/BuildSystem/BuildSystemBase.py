@@ -376,7 +376,7 @@ class BuildSystemBase(CraftBase):
             return utils.runPerHardLinkGroup(patchRpath, binaryFiles)
 
     def __patchRpathLinux(self, binaryFiles, newPrefix):
-        patchElf = CraftCore.standardDirs.craftRoot() / "dev-utils/bin/patchelf"
+        patchElf = CraftCore.standardDirs.craftHostRoot() / "dev-utils/bin/patchelf"
         if not patchElf.exists():
             CraftCore.log.info("Skipping elf patching during bootstrapping")
             return True
