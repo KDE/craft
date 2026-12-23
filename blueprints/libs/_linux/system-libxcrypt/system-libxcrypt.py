@@ -10,6 +10,9 @@ from Package.BinaryPackageBase import BinaryPackageBase
 
 
 class subinfo(info.infoclass):
+    def registerOptions(self):
+        self.parent.package.categoryInfo.architecture &= CraftCore.compiler.Architecture.Native
+
     def setTargets(self):
         self.targets["latest"] = ""
         self.description = (
